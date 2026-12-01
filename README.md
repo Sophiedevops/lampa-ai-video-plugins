@@ -1,0 +1,101 @@
+# 🎬 Lampa AI & Video Plugins
+
+<p align="center">
+  <a href="https://github.com/Sophiedevops/lampa-ai-video-plugins"><img src="https://img.shields.io/badge/Lampa-Plugin-blue?style=flat-square" alt="Lampa Plugin"></a>
+  <img src="https://img.shields.io/badge/ES5-Strict-ff69b4?style=flat-square" alt="ES5 Strict">
+  <img src="https://img.shields.io/badge/Platform-Smart%20TV%20%7C%20Android%20TV%20%7C%20Web-success?style=flat-square" alt="Platform">
+  <img src="https://img.shields.io/badge/Languages-ru%20%7C%20uk%20%7C%20en%20%7C%20be-orange?style=flat-square" alt="Languages">
+  <img src="https://img.shields.io/badge/Category-AI%20Video-722ED1?style=flat-square" alt="AI Video">
+</p>
+
+Набор из **4 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
+
+---
+
+## 📺 `bilibili.js` — Bilibili
+
+![Bilibili](https://img.shields.io/badge/Bilibili-720p%20MP4-00A1D6?style=flat-square)
+
+- Прямые потоки **720p MP4** без авторизации и без преролл-рекламы сайта.
+- Приоритетная выборка и сортировка роликов с **русской озвучкой** при языке Lampa `ru / uk / be` (для `en` — оригинальный глобальный каталог).
+- **14 тематических полок** (Кино и ТВ, Аниме, Музыка, Игры, Наука, Документальное, Спорт, Авто и др.) + кнопка **«Ещё»** с бесконечным скроллом и антифрод-паузами.
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/bilibili.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js`
+
+---
+
+## 🎬 `dailymotion.js` — Dailymotion
+
+![Dailymotion](https://img.shields.io/badge/Dailymotion-HLS%201080p-0066DC?style=flat-square)
+
+- Прямой **HLS fMP4 (до 1080p)** без регистрации и DRM.
+- Приоритет `languages=ru` и русской озвучки при языке Lampa `ru / uk / be` (для `en` — глобальный/английский каталог).
+- **18 официальных разделов сайта** (Кино и фильмы, ТВ и сериалы, Юмор, Музыка, Спорт, Новости, Игры, Детям, Технологии, Авто, Животные, Путешествия и др.) + кнопка **«Ещё»** (до 1000 видео в разделе с антифрод-паузами).
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/dailymotion.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js`
+
+---
+
+## 🔥 `huangguo.js` — Huangguo Drama (18+)
+
+![Huangguo Drama](https://img.shields.io/badge/Huangguo%20Drama-18%2B%20AI%20Shorts-FA541C?style=flat-square)
+
+- Короткие вертикальные **ИИ-дорамы (9:16)**, прямые HD MP4 без рекламы (первые 6 серий бесплатно без регистрации).
+- Встроенный баннер подтверждения возраста **18+** при первом входе с запоминанием выбора в памяти (при отказе — возврат на главный экран).
+- Разделы: Витрина, Русская библиотека (`/ru/library/`), Новинки, Китайские дорамы, Полные карточки (ZH / оригинал) + серверный поиск и кнопка **«Ещё»** в каждом ряду.
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/huangguo.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js`
+
+---
+
+## 🤖 `glutv.js` — Glu.tv AI Cinema
+
+![Glu.tv AI](https://img.shields.io/badge/Glu.tv-AI%20Cinema-722ED1?style=flat-square)
+
+- Кураторский каталог полностью **ИИ-сгенерированных фильмов**, короткометражек и фестивального ИИ-кино (**15 жанров**, включая бездиалоговые `ASMR`, `Анимация`, `Музыкальные клипы`).
+- Поддержка всех **4 языков Lampa (`ru / uk / be / en`)**, цветные бейджи аудиодорожек (`RU / EN`, `VISUAL`, `EN`).
+- Адаптация под внешний/штатный плеер Lampa (HLS с выбором качества и дорожек) + резервная страница просмотра с переключателем языка.
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js`
+
+---
+
+## 🔐 Нативный транспорт и безопасность
+
+- 🛡️ **Android TV / Smart TV:** запросы идут через нативный HTTP-транспорт (`Lampa.Reguest().native()`) без `jsonp` и без `eval`.
+- 🔒 **Защита от XSS:** строгое экранирование `esc()`, валидация ссылок `safeHttpUrl()` и белый список доверенных доменов (`isAllowedHost`).
+- ⚙️ **Строгий ES5:** полная совместимость со старыми WebView (включая Android 7.x).
+- 🔇 **Субтитры по умолчанию отключены** (`subtitles: []` + отключение `textTracks`), антифрод-паузы при скролле.
+- 📌 **Аккуратное меню:** все плагины добавляются в конец основного списка (выше «Настройки» / «Консоль»).
+
+---
+
+## 🚀 Быстрый старт (установка в Lampa)
+
+1. Откройте в Lampa: **Настройки ⚙️ → Расширения**
+2. Нажмите **Добавить плагин**
+3. Вставьте любую из 3 CDN-ссылок нужного плагина и перезапустите Lampa.
