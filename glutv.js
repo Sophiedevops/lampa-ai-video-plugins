@@ -495,13 +495,19 @@
         setTimeout(sweep, 2500);
     }
 
-    function buildDirectHlsUrl(ytId, langOverride, maxH) {
+    function getHlsApiBase() {
         var base = DEFAULT_HLS_API;
         try {
             if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
                 base = Lampa.Storage.get('glutv_hls_api', '') || DEFAULT_HLS_API;
             }
         } catch (e) {}
+        return String(base || '').replace(/^\s+|\s+$/g, '');
+    }
+
+    function buildDirectHlsUrl(ytId, langOverride, maxH) {
+        var base = getHlsApiBase();
+        if (!base) return '';
         var lang = langOverride || getLampaLang();
         var u = base + '?id=' + encodeURIComponent(ytId) + '&lang=' + encodeURIComponent(lang);
         if (!isTvOrAndroid()) u += '&proxy=1';
@@ -509,9 +515,35 @@
         return u;
     }
 
+    function openWatchPage(video) {
+        if (!video || !video.ytId || !window.Lampa || !Lampa.Activity || !Lampa.Activity.push) return;
+        Lampa.Activity.push({
+            component: 'glutv_watch',
+            title: video.title || MENU_TITLE,
+            video: video,
+            ytId: video.ytId,
+            url: '',
+            page: 1
+        });
+    }
+
     // Как в vkvideo.js: playDirect -> Lampa.Player.play (автоматически использует внешний плеер из Настройки -> Плеер)
     function playDirect(video, langOverride) {
         if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
+        if (!getHlsApiBase()) {
+            var activeComp = '';
+            try {
+                if (window.Lampa && Lampa.Activity && Lampa.Activity.active) {
+                    activeComp = (Lampa.Activity.active() || {}).component || '';
+                }
+            } catch (e) {}
+            if (activeComp !== 'glutv_watch') {
+                openWatchPage(video);
+            } else if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                Lampa.Noty.show('HLS API (glutv_hls_api) не настроен');
+            }
+            return;
+        }
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 4000;
 
@@ -547,17 +579,10 @@
                 mode = Lampa.Storage.get('glutv_player_mode', 'direct') || 'direct';
             }
         } catch (e) {}
-        if (isTvOrAndroid() || mode === 'direct') {
+        if ((isTvOrAndroid() || mode === 'direct') && getHlsApiBase()) {
             playDirect(video);
         } else {
-            Lampa.Activity.push({
-                component: 'glutv_watch',
-                title: video.title || MENU_TITLE,
-                video: video,
-                ytId: video.ytId,
-                url: '',
-                page: 1
-            });
+            openWatchPage(video);
         }
     }
 
