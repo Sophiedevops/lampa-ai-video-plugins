@@ -4,11 +4,13 @@
     if (window.bilibili_lampa_plugin) return;
     window.bilibili_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.1.0';
     var SVC_NAME = 'bilibili';
     var MENU_TITLE = 'Bilibili';
     var HISTORY_SOURCE = 'bilibili';
     var PROGRESS_KEY = 'bilibili_progress';
+    var RECENT_KEY = 'bili_recent_v1';
+    var RECENT_LIMIT = 20;
     var DEFAULT_PROXY = '';
     var TIMEOUT = 15000;
     var THROTTLE_MS = 280;
@@ -17,11 +19,11 @@
     var ALLOWED_HOSTS = [
         'bilivideo.com',
         'bilivideo.cn',
-        'akamaized.net',
         'hdslb.com',
         'biliapi.net',
         'bilibili.com'
     ];
+    var BILI_AKAMAI_RE = /^upos-[a-z0-9-]+-mirror[a-z0-9-]*\.akamaized\.net$/i;
     var RU_LANGS = ['ru', 'uk', 'be'];
     var BV_RE = /^BV[0-9A-Za-z]+$/;
     var BV_PICK_RE = /BV[0-9A-Za-z]{8,}/;
@@ -143,8 +145,15 @@
         bili_sec_food: { ru: 'Еда и кулинария', uk: 'Їжа та кулінарія', en: 'Food', be: 'Ежа і кулінарыя' },
         bili_sec_animals: { ru: 'Животные', uk: 'Тварини', en: 'Animals', be: 'Жывёлы' },
         bili_stream_fail: { ru: 'Bilibili: поток недоступен', uk: 'Bilibili: потік недоступний', en: 'Bilibili: stream unavailable', be: 'Bilibili: паток недаступны' },
-        bili_proxy_name: { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)', be: 'CORS-проксі (для Web)' },
-        bili_proxy_descr: { ru: 'Используется только в браузере; на Android TV запросы идут напрямую', uk: 'Використовується лише в браузері; на Android TV запити йдуть напряму', en: 'Used on Desktop Web only; Android TV connects directly', be: 'Выкарыстоўваецца толькі ў браўзеры; на Android TV запыты ідуць напрамую' }
+        bili_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', en: 'Recently Watched', be: 'Нядаўна прагледзенае' },
+        bili_vlc_hint: { ru: 'Bilibili CDN блокирует UA плеера VLC (403). Задайте CORS-прокси или откройте в DDDPlayer/Vimu', uk: 'Bilibili CDN блокує UA плеєра VLC (403). Вкажіть CORS-проксі або відкрийте у DDDPlayer/Vimu', en: 'Bilibili CDN blocks VLC UA (403). Set CORS proxy or use DDDPlayer/Vimu', be: 'Bilibili CDN блакуе UA плэера VLC (403). Пакажыце CORS-проксі або адкрыйце ў DDDPlayer/Vimu' },
+        bili_vlc_name: { ru: 'Прокси для VLC на Android', uk: 'Проксі для VLC на Android', en: 'Proxy for VLC on Android', be: 'Проксі для VLC на Android' },
+        bili_vlc_descr: { ru: 'Обход 403-блокировки User-Agent LibVLC через CORS-прокси', uk: 'Обхід 403-блокування User-Agent LibVLC через CORS-проксі', en: 'Bypass Bilibili 403 on LibVLC User-Agent via CORS proxy', be: 'Абыход 403-блакавання User-Agent LibVLC праз CORS-проксі' },
+        bili_vlc_auto: { ru: 'Авто (при выборе VLC)', uk: 'Авто (при виборі VLC)', en: 'Auto (when VLC selected)', be: 'Аўта (пры выбары VLC)' },
+        bili_vlc_always: { ru: 'Всегда через прокси на ТВ', uk: 'Завжди через проксі на ТБ', en: 'Always proxy on TV', be: 'Заўсёды праз проксі на ТБ' },
+        bili_vlc_off: { ru: 'Отключено', uk: 'Вимкнено', en: 'Off', be: 'Адключана' },
+        bili_proxy_name: { ru: 'CORS-прокси (для Web / VLC)', uk: 'CORS-проксі (для Web / VLC)', en: 'CORS Proxy (Web / VLC)', be: 'CORS-проксі (для Web / VLC)' },
+        bili_proxy_descr: { ru: 'Используется в браузере и для обхода 403 в VLC; в DDDPlayer/Vimu работает напрямую', uk: 'Використовується в браузері та для обходу 403 у VLC; у DDDPlayer/Vimu напряму', en: 'Used on Web & for VLC 403 bypass; DDDPlayer/Vimu play directly', be: 'Выкарыстоўваецца ў браўзеры і для абыходу 403 у VLC; у DDDPlayer/Vimu наўпрост' }
     };
 
     var api_queue = [];
@@ -205,10 +214,10 @@
             .replace(/<[^>]*>/g, '')
             .replace(/&nbsp;/gi, ' ')
             .replace(/&amp;/gi, '&')
-            .replace(/&lt;/gi, '<')
-            .replace(/&gt;/gi, '>')
             .replace(/&quot;/gi, '"')
-            .replace(/&#39;/gi, "'")
+            .replace(/&#39;|&#x27;|&apos;/gi, "'")
+            .replace(/[<>]/g, '')
+            .replace(/[\u0000-\u001F\u007F]/g, '')
             .replace(/\s+/g, ' ')
             .replace(/^\s+|\s+$/g, '');
     }
@@ -237,6 +246,7 @@
     function isAllowedHost(url) {
         var host = hostFromUrl(url);
         if (!host) return false;
+        if (BILI_AKAMAI_RE.test(host)) return true;
         for (var i = 0; i < ALLOWED_HOSTS.length; i++) {
             var d = ALLOWED_HOSTS[i];
             if (host === d) return true;
@@ -628,6 +638,98 @@
         });
     }
 
+    // --- Единая изоляция истории Lampa + «Недавно просмотренное» ---
+    function getRecentList() {
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                var arr = Lampa.Storage.get(RECENT_KEY, []);
+                return Array.isArray(arr) ? arr : [];
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    function saveRecentCard(card) {
+        if (!card || !card.bvid) return;
+        var item = {
+            id: String(card.bvid),
+            bvid: String(card.bvid),
+            cid: parseInt(card.cid, 10) || 0,
+            source: HISTORY_SOURCE,
+            title: stripHtml(card.title || card.name || ''),
+            name: stripHtml(card.title || card.name || ''),
+            img: safeHttpUrl(card.img || card.poster || ''),
+            poster: safeHttpUrl(card.poster || card.img || ''),
+            background: safeHttpUrl(card.background || card.poster || ''),
+            duration: parseInt(card.duration, 10) || 0,
+            channel: stripHtml(card.channel || ''),
+            ru_audio: !!card.ru_audio
+        };
+        var list = getRecentList();
+        var out = [item];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].bvid || list[i].id) !== item.bvid) out.push(list[i]);
+            if (out.length >= RECENT_LIMIT) break;
+        }
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.set) Lampa.Storage.set(RECENT_KEY, out);
+        } catch (e) {}
+    }
+
+    function purgeGlobalFavoriteHistory() {
+        try {
+            if (!window.Lampa || !Lampa.Storage || !Lampa.Storage.get) return;
+            var fav = Lampa.Storage.get('favorite', null);
+            if (!fav || typeof fav !== 'object') return;
+            var cards = Array.isArray(fav.card) ? fav.card : [];
+            var ownIds = {}, keepIds = {}, i;
+            for (i = 0; i < cards.length; i++) {
+                if (cards[i] && cards[i].source === HISTORY_SOURCE) ownIds[String(cards[i].id)] = true;
+            }
+            var otherKeys = ['book', 'like', 'wath'];
+            for (var k = 0; k < otherKeys.length; k++) {
+                var arr = Array.isArray(fav[otherKeys[k]]) ? fav[otherKeys[k]] : [];
+                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+            }
+            var changed = false;
+            var histKeys = ['history', 'viewed', 'continued'];
+            for (var h = 0; h < histKeys.length; h++) {
+                var hk = histKeys[h];
+                if (!Array.isArray(fav[hk])) continue;
+                var nextArr = [];
+                for (i = 0; i < fav[hk].length; i++) {
+                    if (ownIds[String(fav[hk][i])]) { changed = true; continue; }
+                    nextArr.push(fav[hk][i]);
+                }
+                if (nextArr.length !== fav[hk].length) fav[hk] = nextArr;
+            }
+            if (changed) {
+                fav.card = cards.filter(function (c) {
+                    return !c || c.source !== HISTORY_SOURCE || keepIds[String(c.id)];
+                });
+                Lampa.Storage.set('favorite', fav);
+            }
+        } catch (e) {}
+    }
+
+    function installHistoryIsolation() {
+        window.__lampa_isolated_sources = window.__lampa_isolated_sources || {};
+        window.__lampa_isolated_sources[HISTORY_SOURCE] = true;
+        if (window.Lampa && Lampa.Favorite && typeof Lampa.Favorite.add === 'function' && !Lampa.Favorite.add.__biliWrapped) {
+            var prevAdd = Lampa.Favorite.add;
+            var wrappedAdd = function (where, card) {
+                if (card && card.source === HISTORY_SOURCE && (where === 'history' || where === 'viewed' || where === 'continued')) {
+                    if (where === 'history') saveRecentCard(card);
+                    return;
+                }
+                return prevAdd.apply(this, arguments);
+            };
+            wrappedAdd.__biliWrapped = true;
+            Lampa.Favorite.add = wrappedAdd;
+        }
+        purgeGlobalFavoriteHistory();
+    }
+
     // Прогресс
     function getProgressMap() {
         try { return Lampa.Storage.get(PROGRESS_KEY, {}) || {}; } catch (e) { return {}; }
@@ -638,16 +740,47 @@
         return (video && video.bvid && map[video.bvid]) || null;
     }
 
-    // Плеер (прямой MP4 без прероллов + принудительное отключение субтитров)
+    function isVlcSelected() {
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                var pa = String(Lampa.Storage.get('player_android', '') || '');
+                var p = String(Lampa.Storage.get('player', '') || '');
+                return /vlc/i.test(pa + ' ' + p);
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    // Плеер (прямой MP4 + заголовки для Android + прокси-обход 403 для VLC)
     function playDirect(video) {
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 5000;
 
         biliResolveStream(video, function (err, res) {
             if (!err && res && res.url && window.Lampa && Lampa.Player) {
+                saveRecentCard(video);
+                var playUrl = res.url;
+                var vlcMode = 'auto';
+                try {
+                    if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                        vlcMode = Lampa.Storage.get('bilibili_vlc_proxy', 'auto') || 'auto';
+                    }
+                } catch (e) {}
+                var pBase = getProxyBase();
+                var vlcActive = isVlcSelected();
+                if (pBase && (vlcMode === 'always' || (vlcMode === 'auto' && vlcActive))) {
+                    playUrl = buildProxyUrl(res.url);
+                } else if (!pBase && vlcActive && window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                    Lampa.Noty.show(tr('bili_vlc_hint', 'Bilibili CDN блокирует UA плеера VLC (403). Укажите CORS-прокси или используйте DDDPlayer/Vimu'));
+                }
+
                 var playData = {
-                    url: res.url,
+                    url: playUrl,
                     title: video.title,
+                    headers: {
+                        'User-Agent': 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+                        'Referer': 'https://www.bilibili.com/'
+                    },
                     subtitles: []
                 };
                 Lampa.Player.play(playData);
@@ -656,6 +789,7 @@
             }
             play_lock_until = 0;
             if (res && res.embed && !isTvOrAndroid()) {
+                saveRecentCard(video);
                 Lampa.Activity.push({
                     component: 'bilibili_watch',
                     title: video.title,
@@ -874,7 +1008,18 @@
                 queue = buildBiliShelfDefs();
                 var initial = queue.splice(0, 3);
                 loadBatch(initial, function (lines) {
-                    var out = [{ title: tr('bili_search', 'Поиск'), results: [searchCard] }].concat(lines);
+                    var out = [{ title: tr('bili_search', 'Поиск'), results: [searchCard] }];
+                    var recent = getRecentList();
+                    if (recent.length) {
+                        for (var r = 0; r < recent.length; r++) recent[r].params = { module: getCardModules() };
+                        out.push({
+                            title: tr('bili_recent', 'Недавно просмотренное'),
+                            results: recent.slice(0, 20),
+                            total_pages: 1,
+                            more: { def: { kind: 'recent', title: tr('bili_recent', 'Недавно просмотренное') } }
+                        });
+                    }
+                    out = out.concat(lines);
                     if (out.length > 1) self.build(out);
                     else self.empty();
                 });
@@ -973,6 +1118,15 @@
             var pageToLoad = state.currentPage;
             var pause = pageToLoad > 1 ? (SCROLL_PAUSE_MS + Math.floor(Math.random() * 180)) : 0;
             setTimeout(function () {
+                if (object.def && object.def.kind === 'recent') {
+                    var rec = getRecentList();
+                    for (var r = 0; r < rec.length; r++) rec[r].params = { module: getCardModules() };
+                    state.loading = false;
+                    state.hasMore = false;
+                    if (!rec.length) return fail();
+                    state.currentPage = 2;
+                    return done({ results: rec, total_pages: 1 });
+                }
                 biliLoadSectionDef(object.def || { kind: 'popular' }, pageToLoad, function (err, cards) {
                     state.loading = false;
                     if (err || !cards || !cards.length) { state.hasMore = false; return fail(); }
@@ -1037,7 +1191,10 @@
         var iframe = document.createElement('iframe');
         iframe.setAttribute('allowfullscreen', 'true');
         iframe.setAttribute('allow', 'autoplay; fullscreen');
-        iframe.src = this.object.embed || '';
+        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+        var embedUrl = safeHttpUrl(this.object.embed || '');
+        if (!isAllowedHost(embedUrl)) embedUrl = 'about:blank';
+        iframe.src = embedUrl;
         this.iframe = iframe;
         playerBox.appendChild(iframe);
         var titleEl = document.createElement('div');
@@ -1151,14 +1308,32 @@
             component: 'bilibili',
             param: { name: 'bilibili_proxy', type: 'input', values: '', default: DEFAULT_PROXY },
             field: {
-                name: tr('bili_proxy_name', 'CORS-прокси (для Web)'),
-                description: tr('bili_proxy_descr', 'Используется только в браузере; на Android TV запросы идут напрямую')
+                name: tr('bili_proxy_name', 'CORS-прокси (для Web / VLC)'),
+                description: tr('bili_proxy_descr', 'Используется в браузере и для обхода 403 в VLC; в DDDPlayer/Vimu работает напрямую')
+            }
+        });
+        Lampa.SettingsApi.addParam({
+            component: 'bilibili',
+            param: {
+                name: 'bilibili_vlc_proxy',
+                type: 'select',
+                values: {
+                    auto: tr('bili_vlc_auto', 'Авто (при выборе VLC)'),
+                    always: tr('bili_vlc_always', 'Всегда через прокси на ТВ'),
+                    off: tr('bili_vlc_off', 'Отключено')
+                },
+                default: 'auto'
+            },
+            field: {
+                name: tr('bili_vlc_name', 'Прокси для VLC на Android'),
+                description: tr('bili_vlc_descr', 'Обход 403-блокировки User-Agent LibVLC через CORS-прокси')
             }
         });
     }
 
     function init() {
         initLang();
+        installHistoryIsolation();
         var style = document.createElement('style');
         style.textContent = STYLE;
         document.head.appendChild(style);
@@ -1192,8 +1367,11 @@
         biliSearch: biliSearch,
         biliResolveStream: biliResolveStream,
         biliBuildEmbedUrl: biliBuildEmbedUrl,
+        getRecentList: getRecentList,
+        saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
         safeHttpUrl: safeHttpUrl,
+        stripHtml: stripHtml,
         esc: esc
     };
 

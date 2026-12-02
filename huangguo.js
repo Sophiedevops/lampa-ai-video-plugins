@@ -4,12 +4,15 @@
     if (window.huangguo_lampa_plugin) return;
     window.huangguo_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.1.0';
     var SVC_NAME = 'huangguo';
     var MENU_TITLE = 'Huangguo Drama';
     var HISTORY_SOURCE = 'huangguo';
+    var RECENT_KEY = 'hg_recent_v1';
+    var RECENT_LIMIT = 20;
     var DEFAULT_PROXY = '';
     var TIMEOUT = 15000;
+    var MAX_HTML_SIZE = 1048576;
 
     var ALLOWED_HOSTS = [
         'huangguodrama.ai',
@@ -70,6 +73,7 @@
         hg_search: { ru: 'Поиск', uk: 'Пошук', en: 'Search', be: 'Пошук' },
         hg_shelf_main: { ru: 'Короткие дорамы (6/40 Free · 9:16)', uk: 'Короткі дорами (6/40 Free · 9:16)', en: 'Short Dramas (6/40 Free · 9:16)', be: 'Кароткія дорамы (6/40 Free · 9:16)' },
         hg_stream_fail: { ru: 'Huangguo Drama: бесплатный MP4 не найден', uk: 'Huangguo Drama: безкоштовний MP4 не знайдено', en: 'Huangguo Drama: free MP4 not found', be: 'Huangguo Drama: бясплатны MP4 не знойдзены' },
+        hg_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', en: 'Recently Watched', be: 'Нядаўна прагледзенае' },
         hg_proxy_name: { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)', be: 'CORS-проксі (для Web)' },
         hg_proxy_descr: { ru: 'Используется только в браузере; на Android TV запросы идут напрямую', uk: 'Використовується лише в браузері; на Android TV напряму', en: 'Used on Desktop Web only; Android TV connects directly', be: 'Выкарыстоўваецца толькі ў браўзеры; на Android TV напрамую' }
     };
@@ -111,6 +115,20 @@
 
     function hgLocalePrefix() {
         return shouldPrioritizeRuAudio() ? 'ru' : 'en';
+    }
+
+    function sanitizeText(s) {
+        if (s == null) return '';
+        return String(s)
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;|&#x27;|&apos;/gi, "'")
+            .replace(/[<>]/g, '')
+            .replace(/[\u0000-\u001F\u007F]/g, '')
+            .replace(/\s+/g, ' ')
+            .replace(/^\s+|\s+$/g, '');
     }
 
     function esc(value) {
@@ -256,6 +274,7 @@
         var cards = [];
         var byId = {};
         if (!html) return cards;
+        if (html.length > MAX_HTML_SIZE) html = html.substring(0, MAX_HTML_SIZE);
         var locale = hgLocalePrefix();
         var re = /href="\/(?:en|ru)\/(detail|video)\/([0-9]+)(?:\/[^"]*)?"/g;
         var m;
@@ -275,8 +294,7 @@
             var slice = html.substring(Math.max(0, pos - 200), Math.min(html.length, pos + 600));
             var altM = /alt="([^"]{2,120})"/i.exec(slice);
             var hM = /<h[234][^>]*>([^<]{2,120})<\/h[234]>/i.exec(slice);
-            var title = (altM && altM[1]) || (hM && hM[1]) || ('Drama #' + id);
-            title = title.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+            var title = sanitizeText((altM && altM[1]) || (hM && hM[1])) || ('Drama #' + id);
 
             var cover = 'https://huangguodrama.ai/covers/d/' + id + '.jpg';
             var card = {
@@ -319,8 +337,9 @@
             var directUrl = 'https://huangguodrama.ai/' + locale + '/video/' + rawQ + '/';
             hgFetchHtml(directUrl, function (err, html) {
                 if (!err && html) {
+                    if (html.length > MAX_HTML_SIZE) html = html.substring(0, MAX_HTML_SIZE);
                     var tM = /<title[^>]*>([^<]+)<\/title>/i.exec(html);
-                    var t = (tM && tM[1]) ? tM[1].replace(/\s*\|\s*Huangguo Drama.*$/i, '').replace(/^\s+|\s+$/g, '') : ('Drama #' + rawQ);
+                    var t = (tM && tM[1]) ? sanitizeText(tM[1].replace(/\s*\|\s*Huangguo Drama.*$/i, '')) : ('Drama #' + rawQ);
                     var cover = 'https://huangguodrama.ai/covers/d/' + rawQ + '.jpg';
                     return callback(null, [{
                         id: rawQ,
@@ -369,6 +388,7 @@
         var targetUrl = card.page_url || ('https://huangguodrama.ai/' + locale + '/' + (card.hg_kind || 'video') + '/' + card.id + '/');
         hgFetchHtml(targetUrl, function (err, html) {
             if (err || !html) return callback(err || new Error('hg fetch fail'), null);
+            if (html.length > MAX_HTML_SIZE) html = html.substring(0, MAX_HTML_SIZE);
             var mp4Re = /https?:\/\/(?:media\.huangguodrama\.ai|huangguo\.chat)\/motion\/[^\s"'<>\\]+\.mp4/g;
             var matches = [];
             var m;
@@ -383,12 +403,103 @@
         });
     }
 
+    function getRecentList() {
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                var arr = Lampa.Storage.get(RECENT_KEY, []);
+                return Array.isArray(arr) ? arr : [];
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    function saveRecentCard(card) {
+        if (!card || !card.id) return;
+        var id = String(card.id);
+        var item = {
+            id: id,
+            hg_kind: String(card.hg_kind || 'video'),
+            source: HISTORY_SOURCE,
+            title: sanitizeText(card.title || card.name || ('Drama #' + id)),
+            name: sanitizeText(card.title || card.name || ('Drama #' + id)),
+            img: safeHttpUrl(card.img || card.poster || ''),
+            poster: safeHttpUrl(card.poster || card.img || ''),
+            background: safeHttpUrl(card.background || card.poster || ''),
+            page_url: safeHttpUrl(card.page_url || ''),
+            badge: String(card.badge || '')
+        };
+        var list = getRecentList();
+        var out = [item];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].id) !== id) out.push(list[i]);
+            if (out.length >= RECENT_LIMIT) break;
+        }
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.set) Lampa.Storage.set(RECENT_KEY, out);
+        } catch (e) {}
+    }
+
+    function purgeGlobalFavoriteHistory() {
+        try {
+            if (!window.Lampa || !Lampa.Storage || !Lampa.Storage.get) return;
+            var fav = Lampa.Storage.get('favorite', null);
+            if (!fav || typeof fav !== 'object') return;
+            var cards = Array.isArray(fav.card) ? fav.card : [];
+            var ownIds = {}, keepIds = {}, i;
+            for (i = 0; i < cards.length; i++) {
+                if (cards[i] && cards[i].source === HISTORY_SOURCE) ownIds[String(cards[i].id)] = true;
+            }
+            var otherKeys = ['book', 'like', 'wath'];
+            for (var k = 0; k < otherKeys.length; k++) {
+                var arr = Array.isArray(fav[otherKeys[k]]) ? fav[otherKeys[k]] : [];
+                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+            }
+            var changed = false;
+            var histKeys = ['history', 'viewed', 'continued'];
+            for (var h = 0; h < histKeys.length; h++) {
+                var hk = histKeys[h];
+                if (!Array.isArray(fav[hk])) continue;
+                var nextArr = [];
+                for (i = 0; i < fav[hk].length; i++) {
+                    if (ownIds[String(fav[hk][i])]) { changed = true; continue; }
+                    nextArr.push(fav[hk][i]);
+                }
+                if (nextArr.length !== fav[hk].length) fav[hk] = nextArr;
+            }
+            if (changed) {
+                fav.card = cards.filter(function (c) {
+                    return !c || c.source !== HISTORY_SOURCE || keepIds[String(c.id)];
+                });
+                Lampa.Storage.set('favorite', fav);
+            }
+        } catch (e) {}
+    }
+
+    function installHistoryIsolation() {
+        window.__lampa_isolated_sources = window.__lampa_isolated_sources || {};
+        window.__lampa_isolated_sources[HISTORY_SOURCE] = true;
+        if (window.Lampa && Lampa.Favorite && typeof Lampa.Favorite.add === 'function' && !Lampa.Favorite.add.__hgWrapped) {
+            var prevAdd = Lampa.Favorite.add;
+            var wrappedAdd = function (where, card) {
+                if (card && card.source === HISTORY_SOURCE && (where === 'history' || where === 'viewed' || where === 'continued')) {
+                    if (where === 'history') saveRecentCard(card);
+                    return;
+                }
+                return prevAdd.apply(this, arguments);
+            };
+            wrappedAdd.__hgWrapped = true;
+            Lampa.Favorite.add = wrappedAdd;
+        }
+        purgeGlobalFavoriteHistory();
+    }
+
     function playDirect(video) {
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 5000;
 
         hgResolveStream(video, function (err, res) {
             if (!err && res && res.url && window.Lampa && Lampa.Player) {
+                saveRecentCard(video);
                 var tv = isTvOrAndroid();
                 var mainUrl = tv ? res.url : buildProxyUrl(res.url);
                 var playlist = [];
@@ -764,7 +875,18 @@
                     queue = buildHgShelfDefs();
                     var initial = queue.splice(0, 3);
                     loadBatch(initial, function (lines) {
-                        var out = [{ title: tr('hg_search', 'Поиск'), results: [searchCard] }].concat(lines);
+                        var out = [{ title: tr('hg_search', 'Поиск'), results: [searchCard] }];
+                        var recent = getRecentList();
+                        if (recent.length) {
+                            for (var r = 0; r < recent.length; r++) recent[r].params = { module: getCardModules() };
+                            out.push({
+                                title: tr('hg_recent', 'Недавно просмотренное'),
+                                results: recent.slice(0, 20),
+                                total_pages: 1,
+                                more: { path: '__recent__', badgeMode: '' }
+                            });
+                        }
+                        out = out.concat(lines);
                         if (out.length > 1) self.build(out);
                         else self.empty();
                     });
@@ -860,6 +982,15 @@
             var pageToLoad = state.currentPage;
             var pause = pageToLoad > 1 ? (SCROLL_PAUSE_MS + Math.floor(Math.random() * 180)) : 0;
             setTimeout(function () {
+                if (path === '__recent__') {
+                    var rec = getRecentList();
+                    for (var r = 0; r < rec.length; r++) rec[r].params = { module: getCardModules() };
+                    state.loading = false;
+                    state.hasMore = false;
+                    if (!rec.length) return fail();
+                    state.currentPage = 2;
+                    return done({ results: rec, total_pages: 1 });
+                }
                 hgLoadSectionUrl(path, pageToLoad, badgeMode, function (err, cards) {
                     state.loading = false;
                     if (err || !cards || !cards.length) { state.hasMore = false; return fail(); }
@@ -949,6 +1080,7 @@
 
     function init() {
         initLang();
+        installHistoryIsolation();
         var style = document.createElement('style');
         style.textContent = STYLE;
         document.head.appendChild(style);
@@ -979,8 +1111,11 @@
         getAgeGateStatus: getAgeGateStatus,
         setAgeGateStatus: setAgeGateStatus,
         checkAgeGate: checkAgeGate,
+        getRecentList: getRecentList,
+        saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
         safeHttpUrl: safeHttpUrl,
+        sanitizeText: sanitizeText,
         esc: esc
     };
 

@@ -4,10 +4,12 @@
     if (window.dailymotion_lampa_plugin) return;
     window.dailymotion_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.1.0';
     var SVC_NAME = 'dailymotion';
     var MENU_TITLE = 'Dailymotion';
     var HISTORY_SOURCE = 'dailymotion';
+    var RECENT_KEY = 'dm_recent_v1';
+    var RECENT_LIMIT = 20;
     var DEFAULT_PROXY = '';
     var TIMEOUT = 15000;
     var THROTTLE_MS = 280;
@@ -134,6 +136,7 @@
         dm_ch_lifestyle: { ru: 'Стиль жизни', uk: 'Стиль життя', en: 'Lifestyle', be: 'Стыль жыцця' },
         dm_ch_school: { ru: 'Образование', uk: 'Освіта', en: 'Education', be: 'Адукацыя' },
         dm_stream_fail: { ru: 'Dailymotion: поток недоступен', uk: 'Dailymotion: потік недоступний', en: 'Dailymotion: stream unavailable', be: 'Dailymotion: паток недаступны' },
+        dm_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', en: 'Recently Watched', be: 'Нядаўна прагледзенае' },
         dm_proxy_name: { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)', be: 'CORS-проксі (для Web)' },
         dm_proxy_descr: { ru: 'Используется только в браузере для /player/metadata; на Android TV напрямую', uk: 'Використовується лише в браузері; на Android TV напряму', en: 'Used on Desktop Web only; Android TV connects directly', be: 'Выкарыстоўваецца толькі ў браўзеры; на Android TV напрамую' }
     };
@@ -173,6 +176,20 @@
             if (RU_LANGS[i] === code) return true;
         }
         return false;
+    }
+
+    function sanitizeText(s) {
+        if (s == null) return '';
+        return String(s)
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&amp;/gi, '&')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;|&#x27;|&apos;/gi, "'")
+            .replace(/[<>]/g, '')
+            .replace(/[\u0000-\u001F\u007F]/g, '')
+            .replace(/\s+/g, ' ')
+            .replace(/^\s+|\s+$/g, '');
     }
 
     function esc(value) {
@@ -425,19 +442,20 @@
         if (!item || !item.id || !ID_RE.test(String(item.id))) return null;
         var poster = safeHttpUrl(item.thumbnail_720_url || item.thumbnail_480_url || '');
         if (poster && !isAllowedHost(poster)) poster = '';
+        var cleanTitle = sanitizeText(item.title || item.id) || String(item.id);
         var card = {
             id: String(item.id),
             dm_id: String(item.id),
             source: HISTORY_SOURCE,
-            title: String(item.title || item.id),
-            name: String(item.title || item.id),
-            description: String(item.description || ''),
+            title: cleanTitle,
+            name: cleanTitle,
+            description: sanitizeText(item.description || ''),
             img: poster,
             poster: poster,
             background: poster,
-            language: String(item.language || ''),
+            language: sanitizeText(item.language || ''),
             duration: parseInt(item.duration, 10) || 0,
-            channel: String(item['owner.screenname'] || ''),
+            channel: sanitizeText(item['owner.screenname'] || ''),
             params: { module: getCardModules() }
         };
         card.ru_audio = scoreRuAudio(card) >= 1000;
@@ -484,12 +502,106 @@
         });
     }
 
+    function getRecentList() {
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                var arr = Lampa.Storage.get(RECENT_KEY, []);
+                return Array.isArray(arr) ? arr : [];
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    function saveRecentCard(card) {
+        if (!card || !card.id) return;
+        var id = String(card.dm_id || card.id);
+        var item = {
+            id: id,
+            dm_id: id,
+            source: HISTORY_SOURCE,
+            title: sanitizeText(card.title || card.name || id),
+            name: sanitizeText(card.title || card.name || id),
+            description: sanitizeText(card.description || ''),
+            img: safeHttpUrl(card.img || card.poster || ''),
+            poster: safeHttpUrl(card.poster || card.img || ''),
+            background: safeHttpUrl(card.background || card.poster || ''),
+            language: sanitizeText(card.language || ''),
+            duration: parseInt(card.duration, 10) || 0,
+            channel: sanitizeText(card.channel || ''),
+            ru_audio: !!card.ru_audio
+        };
+        var list = getRecentList();
+        var out = [item];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].dm_id || list[i].id) !== id) out.push(list[i]);
+            if (out.length >= RECENT_LIMIT) break;
+        }
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.set) Lampa.Storage.set(RECENT_KEY, out);
+        } catch (e) {}
+    }
+
+    function purgeGlobalFavoriteHistory() {
+        try {
+            if (!window.Lampa || !Lampa.Storage || !Lampa.Storage.get) return;
+            var fav = Lampa.Storage.get('favorite', null);
+            if (!fav || typeof fav !== 'object') return;
+            var cards = Array.isArray(fav.card) ? fav.card : [];
+            var ownIds = {}, keepIds = {}, i;
+            for (i = 0; i < cards.length; i++) {
+                if (cards[i] && cards[i].source === HISTORY_SOURCE) ownIds[String(cards[i].id)] = true;
+            }
+            var otherKeys = ['book', 'like', 'wath'];
+            for (var k = 0; k < otherKeys.length; k++) {
+                var arr = Array.isArray(fav[otherKeys[k]]) ? fav[otherKeys[k]] : [];
+                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+            }
+            var changed = false;
+            var histKeys = ['history', 'viewed', 'continued'];
+            for (var h = 0; h < histKeys.length; h++) {
+                var hk = histKeys[h];
+                if (!Array.isArray(fav[hk])) continue;
+                var nextArr = [];
+                for (i = 0; i < fav[hk].length; i++) {
+                    if (ownIds[String(fav[hk][i])]) { changed = true; continue; }
+                    nextArr.push(fav[hk][i]);
+                }
+                if (nextArr.length !== fav[hk].length) fav[hk] = nextArr;
+            }
+            if (changed) {
+                fav.card = cards.filter(function (c) {
+                    return !c || c.source !== HISTORY_SOURCE || keepIds[String(c.id)];
+                });
+                Lampa.Storage.set('favorite', fav);
+            }
+        } catch (e) {}
+    }
+
+    function installHistoryIsolation() {
+        window.__lampa_isolated_sources = window.__lampa_isolated_sources || {};
+        window.__lampa_isolated_sources[HISTORY_SOURCE] = true;
+        if (window.Lampa && Lampa.Favorite && typeof Lampa.Favorite.add === 'function' && !Lampa.Favorite.add.__dmWrapped) {
+            var prevAdd = Lampa.Favorite.add;
+            var wrappedAdd = function (where, card) {
+                if (card && card.source === HISTORY_SOURCE && (where === 'history' || where === 'viewed' || where === 'continued')) {
+                    if (where === 'history') saveRecentCard(card);
+                    return;
+                }
+                return prevAdd.apply(this, arguments);
+            };
+            wrappedAdd.__dmWrapped = true;
+            Lampa.Favorite.add = wrappedAdd;
+        }
+        purgeGlobalFavoriteHistory();
+    }
+
     function playDirect(video) {
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 5000;
 
         dmResolveStream(video, function (err, res) {
             if (!err && res && res.url && window.Lampa && Lampa.Player) {
+                saveRecentCard(video);
                 var playUrl = isTvOrAndroid() ? res.url : buildProxyUrl(res.url);
                 Lampa.Player.play({
                     url: playUrl,
@@ -501,6 +613,7 @@
             }
             play_lock_until = 0;
             if (res && res.embed && !isTvOrAndroid()) {
+                saveRecentCard(video);
                 Lampa.Activity.push({
                     component: 'dailymotion_watch',
                     title: video.title,
@@ -713,7 +826,18 @@
                 queue = buildDmShelfDefs();
                 var initial = queue.splice(0, 3);
                 loadBatch(initial, function (lines) {
-                    var out = [{ title: tr('dm_search', 'Поиск'), results: [searchCard] }].concat(lines);
+                    var out = [{ title: tr('dm_search', 'Поиск'), results: [searchCard] }];
+                    var recent = getRecentList();
+                    if (recent.length) {
+                        for (var r = 0; r < recent.length; r++) recent[r].params = { module: getCardModules() };
+                        out.push({
+                            title: tr('dm_recent', 'Недавно просмотренное'),
+                            results: recent.slice(0, 20),
+                            total_pages: 1,
+                            more: { extra: { is_recent: true } }
+                        });
+                    }
+                    out = out.concat(lines);
                     if (out.length > 1) self.build(out);
                     else self.empty();
                 });
@@ -871,6 +995,15 @@
             var pause = pageToLoad > 1 ? (SCROLL_PAUSE_MS + Math.floor(Math.random() * 150)) : 0;
 
             setTimeout(function () {
+                if (sectionExtra && sectionExtra.is_recent) {
+                    var rec = getRecentList();
+                    for (var r = 0; r < rec.length; r++) rec[r].params = { module: getCardModules() };
+                    state.loading = false;
+                    state.hasMore = false;
+                    if (!rec.length) return fail();
+                    state.currentPage = 2;
+                    return done({ results: rec, total_pages: 1 });
+                }
                 loadDmSectionPage(sectionExtra, pageToLoad, function (err, cards, hasMore) {
                     state.loading = false;
                     if (err || !cards || !cards.length) {
@@ -952,7 +1085,10 @@
         var iframe = document.createElement('iframe');
         iframe.setAttribute('allowfullscreen', 'true');
         iframe.setAttribute('allow', 'autoplay; fullscreen');
-        iframe.src = this.object.embed || '';
+        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+        var embedUrl = safeHttpUrl(this.object.embed || '');
+        if (!isAllowedHost(embedUrl)) embedUrl = 'about:blank';
+        iframe.src = embedUrl;
         this.iframe = iframe;
         playerBox.appendChild(iframe);
         var titleEl = document.createElement('div');
@@ -1073,6 +1209,7 @@
 
     function init() {
         initLang();
+        installHistoryIsolation();
         var style = document.createElement('style');
         style.textContent = STYLE;
         document.head.appendChild(style);
@@ -1106,8 +1243,11 @@
         dmSearch: dmSearch,
         dmResolveStream: dmResolveStream,
         dmBuildEmbedUrl: dmBuildEmbedUrl,
+        getRecentList: getRecentList,
+        saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
         safeHttpUrl: safeHttpUrl,
+        sanitizeText: sanitizeText,
         esc: esc
     };
 

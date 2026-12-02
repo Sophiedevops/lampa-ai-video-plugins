@@ -4,42 +4,54 @@
     if (window.glutv_lampa_plugin) return;
     window.glutv_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.1.0';
     var SVC_NAME = 'glutv';
     var MENU_TITLE = 'Glu.tv AI';
     var HISTORY_SOURCE = 'glutv';
+    var RECENT_KEY = 'glu_recent_v1';
+    var RECENT_LIMIT = 20;
     var DEFAULT_PROXY = '';
     var DEFAULT_AUDIO_API = '';
     var DEFAULT_HLS_API = '';
+    var DEFAULT_GATEWAY_API = '';
     var TIMEOUT = 15000;
+    var CASCADE_TIMEOUT = 4500;
     var THROTTLE_MS = 350;
     var SCROLL_PAUSE_MS = 500;
+    var MAX_HTML_SIZE = 1048576;
     var play_lock_until = 0;
 
     var ALLOWED_HOSTS = [
         'glu.tv',
         'i.ytimg.com',
         'youtube.com',
-        'youtube-nocookie.com'
+        'youtube-nocookie.com',
+        'googlevideo.com'
     ];
     var YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
     var GLU_GENRES = [
+        { slug: 'new',            titleKey: 'glu_g_new',      fallback: 'Новинки ИИ-кино' },
         { slug: 'full-movies',    titleKey: 'glu_g_full',     fallback: 'Полные ИИ-фильмы' },
         { slug: 'festival-films', titleKey: 'glu_g_fest',     fallback: 'Фестивальное ИИ-кино' },
         { slug: 'drama',          titleKey: 'glu_g_drama',    fallback: 'Драма' },
         { slug: 'sci-fi',         titleKey: 'glu_g_scifi',    fallback: 'Фантастика' },
         { slug: 'action',         titleKey: 'glu_g_action',   fallback: 'Экшен' },
+        { slug: 'romance',        titleKey: 'glu_g_romance',  fallback: 'Мелодрама' },
         { slug: 'animation',      titleKey: 'glu_g_anim',     fallback: 'Анимация (визуал)' },
-        { slug: 'asmr',           titleKey: 'glu_g_asmr',     fallback: 'ASMR (без слов)' },
         { slug: 'fantasy',        titleKey: 'glu_g_fantasy',  fallback: 'Фэнтези' },
         { slug: 'horror',         titleKey: 'glu_g_horror',   fallback: 'Ужасы' },
         { slug: 'comedy',         titleKey: 'glu_g_comedy',   fallback: 'Комедия' },
         { slug: 'documentary',    titleKey: 'glu_g_doc',      fallback: 'Документальное' },
+        { slug: 'pov',            titleKey: 'glu_g_pov',      fallback: 'POV-видео' },
         { slug: 'music-videos',   titleKey: 'glu_g_music',    fallback: 'Музыкальные клипы' },
+        { slug: 'asmr',           titleKey: 'glu_g_asmr',     fallback: 'ASMR (без слов)' },
         { slug: 'historical',     titleKey: 'glu_g_hist',     fallback: 'Исторические' },
         { slug: 'disaster',       titleKey: 'glu_g_disaster', fallback: 'Катастрофы' },
-        { slug: 'shorts',         titleKey: 'glu_g_shorts',   fallback: 'Короткометражки' }
+        { slug: 'sports',         titleKey: 'glu_g_sports',   fallback: 'Спорт' },
+        { slug: 'ads',            titleKey: 'glu_g_ads',      fallback: 'ИИ-реклама' },
+        { slug: 'shorts',         titleKey: 'glu_g_shorts',   fallback: 'Короткометражки' },
+        { slug: 'all',            titleKey: 'glu_g_all',      fallback: 'Все фильмы Glu.tv' }
     ];
 
     // A2: Полифиллы из vkvideo.js
@@ -109,26 +121,40 @@
         glu_ext_player: { ru: 'Открыть в плеере Lampa (внешний)', uk: 'Відкрити в плеєрі Lampa (зовнішній)', be: 'Адкрыць у плэеры Lampa (знешні)', en: 'Open in Lampa / External Player' },
         glu_mode_name: { ru: 'Плеер для Glu.tv AI', uk: 'Плеєр для Glu.tv AI', be: 'Плэер для Glu.tv AI', en: 'Player for Glu.tv AI' },
         glu_mode_descr: { ru: 'Прямой поток (HLS + аудиодорожки) в плеер из Настройки → Плеер (Vimu/VLC/Встроенный) или страница просмотра', uk: 'Прямий потік у плеєр з Налаштування → Плеєр або сторінка перегляду', be: 'Прамы паток у плэер з Налады → Плэер або старонка прагляду', en: 'Direct HLS stream to Lampa/External player or Watch page' },
-        glu_mode_direct: { ru: 'Плеер Lampa (внешний / встроенный)', uk: 'Плеєр Lampa (зовнішній / вбудований)', be: 'Плэер Lampa (знешні / убудаваны)', en: 'Lampa Player (External / Inner)' },
+        glu_mode_direct: { ru: 'Гибридный каскад → Плеер Lampa', uk: 'Гібридний каскад → Плеєр Lampa', be: 'Гібрыдны каскад → Плэер Lampa', en: 'Hybrid Cascade → Lampa Player' },
         glu_mode_watch: { ru: 'Страница просмотра (iframe)', uk: 'Сторінка перегляду (iframe)', be: 'Старонка прагляду (iframe)', en: 'Watch Page (iframe)' },
-        glu_lang_switch: { ru: 'Язык плеера: ', uk: 'Мова плеєра: ', be: 'Мова плэера: ', en: 'Player language: ' },
+        glu_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', be: 'Нядаўна прагледзенае', en: 'Recently Watched' },
+        glu_audio_btn: { ru: 'Озвучка: ', uk: 'Озвучка: ', be: 'Агучка: ', en: 'Audio Track: ' },
+        glu_audio_orig: { ru: 'Оригинал (1 дорожка)', uk: 'Оригінал (1 доріжка)', be: 'Арыгінал (1 дарожка)', en: 'Original (1 track)' },
+        glu_audio_pick: { ru: 'Выбор озвучки', uk: 'Вибір озвучки', be: 'Выбар агучкі', en: 'Select Audio Track' },
+        glu_audio_inplayer: { ru: 'Дорожки доступны в плеере (⚙)', uk: 'Доріжки доступні у плеєрі (⚙)', be: 'Дарожкі даступныя ў плэеры (⚙)', en: 'Tracks available inside player (⚙)' },
+        glu_g_new: { ru: 'Новинки ИИ-кино', uk: 'Новинки ШІ-кіно', be: 'Навінкі ШІ-кіно', en: 'New AI Films' },
         glu_g_full: { ru: 'Полные ИИ-фильмы', uk: 'Повні ШІ-фільми', be: 'Поўныя ШІ-фільмы', en: 'Full AI Movies' },
         glu_g_fest: { ru: 'Фестивальное ИИ-кино', uk: 'Фестивальне ШІ-кіно', be: 'Фестывальнае ШІ-кіно', en: 'Festival Films' },
         glu_g_drama: { ru: 'Драма', uk: 'Драма', be: 'Драма', en: 'Drama' },
         glu_g_scifi: { ru: 'Фантастика', uk: 'Фантастика', be: 'Фантастыка', en: 'Sci-Fi' },
         glu_g_action: { ru: 'Экшен', uk: 'Екшн', be: 'Экшн', en: 'Action' },
+        glu_g_romance: { ru: 'Мелодрама', uk: 'Мелодрама', be: 'Меладрама', en: 'Romance' },
         glu_g_anim: { ru: 'Анимация (визуал)', uk: 'Анімація (візуал)', be: 'Анімацыя (візуал)', en: 'Animation' },
         glu_g_asmr: { ru: 'ASMR (без слов)', uk: 'ASMR (без слів)', be: 'ASMR (без слоў)', en: 'ASMR (No Dialogue)' },
         glu_g_fantasy: { ru: 'Фэнтези', uk: 'Фентезі', be: 'Фэнтэзі', en: 'Fantasy' },
         glu_g_horror: { ru: 'Ужасы', uk: 'Жахи', be: 'Жахі', en: 'Horror' },
         glu_g_comedy: { ru: 'Комедия', uk: 'Комедія', be: 'Камедыя', en: 'Comedy' },
         glu_g_doc: { ru: 'Документальное', uk: 'Документальне', be: 'Дакументальнае', en: 'Documentary' },
+        glu_g_pov: { ru: 'POV-видео', uk: 'POV-відео', be: 'POV-відэа', en: 'POV' },
         glu_g_music: { ru: 'Музыкальные клипы', uk: 'Музичні кліпи', be: 'Музычныя кліпы', en: 'Music Videos' },
         glu_g_hist: { ru: 'Исторические', uk: 'Історичні', be: 'Гістарычныя', en: 'Historical' },
         glu_g_disaster: { ru: 'Катастрофы', uk: 'Катастрофи', be: 'Катастрофы', en: 'Disaster' },
+        glu_g_sports: { ru: 'Спорт', uk: 'Спорт', be: 'Спорт', en: 'Sports' },
+        glu_g_ads: { ru: 'ИИ-реклама', uk: 'ШІ-реклама', be: 'ШІ-рэклама', en: 'AI Ads' },
         glu_g_shorts: { ru: 'Короткометражки', uk: 'Короткометражки', be: 'Кароткаметражкі', en: 'Shorts' },
+        glu_g_all: { ru: 'Все фильмы Glu.tv', uk: 'Усі фільми Glu.tv', be: 'Усе фільмы Glu.tv', en: 'All Glu.tv Films' },
         glu_proxy_name: { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', be: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)' },
-        glu_proxy_descr: { ru: 'Используется в браузере; на Android TV запросы идут напрямую', uk: 'Використовується в браузері; на Android TV напряму', be: 'Выкарыстоўваецца ў браўзеры; на Android TV напрамую', en: 'Used on Desktop Web; Android TV connects directly' }
+        glu_proxy_descr: { ru: 'Используется в браузере; на Android TV запросы идут напрямую', uk: 'Використовується в браузері; на Android TV напряму', be: 'Выкарыстоўваецца ў браўзеры; на Android TV напрамую', en: 'Used on Desktop Web; Android TV connects directly' },
+        glu_gw_name: { ru: 'Резервный шлюз (Piped / Invidious / Cobalt)', uk: 'Резервний шлюз (Piped / Invidious / Cobalt)', be: 'Рэзервовы шлюз (Piped / Invidious / Cobalt)', en: 'Gateway API (Piped / Invidious / Cobalt)' },
+        glu_gw_descr: { ru: 'Опционально: URL шлюза для Уровня B каскада', uk: 'Опціонально: URL шлюзу для Рівня B каскаду', be: 'Апцыянальна: URL шлюза для Узроўня B каскаду', en: 'Optional Level B fallback gateway URL' },
+        glu_hls_name: { ru: 'HLS-резолвер (yt-hls.m3u8)', uk: 'HLS-резолвер (yt-hls.m3u8)', be: 'HLS-рэзолвер (yt-hls.m3u8)', en: 'HLS Resolver (yt-hls.m3u8)' },
+        glu_hls_descr: { ru: 'Опционально: Уровень C для 1080p/4K + переключения озвучек в Vimu/VLC', uk: 'Опціонально: Рівень C для 1080p/4K + озвучок', be: 'Апцыянальна: Узровень C для 1080p/4K + агучак', en: 'Optional Level C resolver for 1080p HLS & multi-audio' }
     };
 
     var api_queue = [];
@@ -136,6 +162,7 @@
     var api_last_ts = 0;
     var genre_cache = {};
     var audio_map = {};
+    var yt_tracks_cache = {};
     var card_modules = null;
 
     function initLang() {
@@ -188,9 +215,25 @@
             .replace(/&amp;/gi, '&')
             .replace(/&#39;|&#x27;|&apos;/gi, "'")
             .replace(/&quot;/gi, '"')
-            .replace(/&#(\d+);/g, function (m, c) { var n = parseInt(c, 10); return n > 0 && n < 65536 ? String.fromCharCode(n) : ''; })
+            .replace(/&#(\d+);/g, function (m, c) {
+                var n = parseInt(c, 10);
+                return n >= 32 && n < 65536 && n !== 60 && n !== 62 ? String.fromCharCode(n) : '';
+            })
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/[<>]/g, '')
+            .replace(/[\u0000-\u001F\u007F]/g, '')
             .replace(/\s+/g, ' ')
             .replace(/^\s+|\s+$/g, '');
+    }
+
+    function extractVideoId(input) {
+        var s = String(input || '').replace(/^\s+|\s+$/g, '');
+        if (!s) return '';
+        if (YT_ID_RE.test(s)) return s;
+        var m = /glu\.tv\/f\/([A-Za-z0-9_-]{11})(?:[-/?#]|$)/i.exec(s);
+        if (m) return m[1];
+        m = /(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i.exec(s);
+        return m ? m[1] : '';
     }
 
     function safeHttpUrl(url) {
@@ -325,7 +368,19 @@
         });
     }
 
+    function getAudioApiBase() {
+        var base = DEFAULT_AUDIO_API;
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                base = Lampa.Storage.get('glutv_audio_api', '') || DEFAULT_AUDIO_API;
+            }
+        } catch (e) {}
+        return safeHttpUrl(base);
+    }
+
     function fetchAudioTracksBatch(ytIds, callback) {
+        var audioBase = getAudioApiBase();
+        if (!audioBase) return callback();
         var missing = [];
         var i;
         for (i = 0; i < ytIds.length; i++) {
@@ -333,7 +388,7 @@
         }
         if (!missing.length) return callback();
         var batch = missing.slice(0, 8);
-        xhrGet(DEFAULT_AUDIO_API + encodeURIComponent(batch.join(',')), function (err, txt) {
+        xhrGet(audioBase + encodeURIComponent(batch.join(',')), function (err, txt) {
             if (!err && txt) {
                 try {
                     var j = JSON.parse(txt);
@@ -348,6 +403,98 @@
         });
     }
 
+    // --- Единая изоляция истории Lampa + «Недавно просмотренное» ---
+    function getRecentList() {
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                var arr = Lampa.Storage.get(RECENT_KEY, []);
+                return Array.isArray(arr) ? arr : [];
+            }
+        } catch (e) {}
+        return [];
+    }
+
+    function saveRecentCard(card) {
+        if (!card || !card.ytId) return;
+        var item = {
+            id: String(card.ytId),
+            ytId: String(card.ytId),
+            slug: String(card.slug || ''),
+            genre: String(card.genre || ''),
+            source: HISTORY_SOURCE,
+            title: stripTags(card.title || card.name || ''),
+            name: stripTags(card.title || card.name || ''),
+            img: safeHttpUrl(card.img || card.poster || ('https://i.ytimg.com/vi/' + card.ytId + '/hqdefault.jpg')),
+            poster: safeHttpUrl(card.poster || card.img || ('https://i.ytimg.com/vi/' + card.ytId + '/hqdefault.jpg')),
+            background: safeHttpUrl(card.background || card.poster || ('https://i.ytimg.com/vi/' + card.ytId + '/hqdefault.jpg')),
+            gluBadge: String(card.gluBadge || ''),
+            gluBadgeType: String(card.gluBadgeType || '')
+        };
+        var list = getRecentList();
+        var out = [item];
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && String(list[i].ytId || list[i].id) !== item.ytId) out.push(list[i]);
+            if (out.length >= RECENT_LIMIT) break;
+        }
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.set) Lampa.Storage.set(RECENT_KEY, out);
+        } catch (e) {}
+    }
+
+    function purgeGlobalFavoriteHistory() {
+        try {
+            if (!window.Lampa || !Lampa.Storage || !Lampa.Storage.get) return;
+            var fav = Lampa.Storage.get('favorite', null);
+            if (!fav || typeof fav !== 'object') return;
+            var cards = Array.isArray(fav.card) ? fav.card : [];
+            var ownIds = {}, keepIds = {}, i;
+            for (i = 0; i < cards.length; i++) {
+                if (cards[i] && cards[i].source === HISTORY_SOURCE) ownIds[String(cards[i].id)] = true;
+            }
+            var otherKeys = ['book', 'like', 'wath'];
+            for (var k = 0; k < otherKeys.length; k++) {
+                var arr = Array.isArray(fav[otherKeys[k]]) ? fav[otherKeys[k]] : [];
+                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+            }
+            var changed = false;
+            var histKeys = ['history', 'viewed', 'continued'];
+            for (var h = 0; h < histKeys.length; h++) {
+                var hk = histKeys[h];
+                if (!Array.isArray(fav[hk])) continue;
+                var nextArr = [];
+                for (i = 0; i < fav[hk].length; i++) {
+                    if (ownIds[String(fav[hk][i])]) { changed = true; continue; }
+                    nextArr.push(fav[hk][i]);
+                }
+                if (nextArr.length !== fav[hk].length) fav[hk] = nextArr;
+            }
+            if (changed) {
+                fav.card = cards.filter(function (c) {
+                    return !c || c.source !== HISTORY_SOURCE || keepIds[String(c.id)];
+                });
+                Lampa.Storage.set('favorite', fav);
+            }
+        } catch (e) {}
+    }
+
+    function installHistoryIsolation() {
+        window.__lampa_isolated_sources = window.__lampa_isolated_sources || {};
+        window.__lampa_isolated_sources[HISTORY_SOURCE] = true;
+        if (window.Lampa && Lampa.Favorite && typeof Lampa.Favorite.add === 'function' && !Lampa.Favorite.add.__gluWrapped) {
+            var prevAdd = Lampa.Favorite.add;
+            var wrappedAdd = function (where, card) {
+                if (card && card.source === HISTORY_SOURCE && (where === 'history' || where === 'viewed' || where === 'continued')) {
+                    if (where === 'history') saveRecentCard(card);
+                    return;
+                }
+                return prevAdd.apply(this, arguments);
+            };
+            wrappedAdd.__gluWrapped = true;
+            Lampa.Favorite.add = wrappedAdd;
+        }
+        purgeGlobalFavoriteHistory();
+    }
+
     function getCardModules() {
         if (!card_modules && window.Lampa && Lampa.Card && Lampa.Card.module) {
             card_modules = Lampa.Card.module('Card');
@@ -359,6 +506,7 @@
         var out = [];
         var seen = {};
         if (!html) return out;
+        if (html.length > MAX_HTML_SIZE) html = html.substring(0, MAX_HTML_SIZE);
         var re = /<a\b[^>]*href=["'][^"']*\/f\/([A-Za-z0-9_-]{11})-([^"'\/]+)\/?[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
         var m;
         while ((m = re.exec(html)) !== null) {
@@ -471,9 +619,9 @@
                 orig = '&origin=' + encodeURIComponent(window.location.origin);
             }
         } catch (e) {}
-        // cc_load_policy=0 отключает субтитры по умолчанию; enablejsapi=1 + origin + referrerpolicy устраняют YouTube Error 153
+        // controls=1&fs=1 сохраняют шестерёнку YouTube (переключение дорожек внутри плеера); cc_load_policy=0 отключает субтитры
         return 'https://www.youtube.com/embed/' + encodeURIComponent(ytId) +
-            '?autoplay=1&rel=0&cc_load_policy=0&enablejsapi=1&hl=' + encodeURIComponent(hl) + orig;
+            '?autoplay=1&rel=0&controls=1&fs=1&cc_load_policy=0&enablejsapi=1&hl=' + encodeURIComponent(hl) + orig;
     }
 
     function disableDefaultSubtitles() {
@@ -495,6 +643,16 @@
         setTimeout(sweep, 2500);
     }
 
+    function getGatewayApiBase() {
+        var base = DEFAULT_GATEWAY_API;
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                base = Lampa.Storage.get('glutv_gateway_api', '') || DEFAULT_GATEWAY_API;
+            }
+        } catch (e) {}
+        return safeHttpUrl(base).replace(/\/+$/, '');
+    }
+
     function getHlsApiBase() {
         var base = DEFAULT_HLS_API;
         try {
@@ -502,7 +660,7 @@
                 base = Lampa.Storage.get('glutv_hls_api', '') || DEFAULT_HLS_API;
             }
         } catch (e) {}
-        return String(base || '').replace(/^\s+|\s+$/g, '');
+        return safeHttpUrl(base);
     }
 
     function buildDirectHlsUrl(ytId, langOverride, maxH) {
@@ -515,60 +673,228 @@
         return u;
     }
 
-    function openWatchPage(video) {
+    function extractYtAudioTracks(streamingData, prefLang) {
+        var out = [], seen = {};
+        var fmts = (streamingData && streamingData.adaptiveFormats) || [];
+        var pref = String(prefLang || getLampaLang()).toLowerCase().slice(0, 2);
+        for (var i = 0; i < fmts.length; i++) {
+            var f = fmts[i];
+            if (!f || !f.mimeType || f.mimeType.indexOf('audio/') !== 0) continue;
+            var t = f.audioTrack;
+            var id = (t && t.id) ? String(t.id) : 'orig';
+            var code = id.toLowerCase().slice(0, 2);
+            if (seen[id]) continue;
+            seen[id] = true;
+            out.push({
+                id: id,
+                code: code === 'or' ? 'en' : code,
+                name: (t && t.displayName) ? stripTags(t.displayName) : tr('glu_audio_orig', 'Оригинал'),
+                auto: !!(t && t.isAutoDubbed)
+            });
+        }
+        out.sort(function (a, b) {
+            var ap = a.code === pref ? 0 : 1;
+            var bp = b.code === pref ? 0 : 1;
+            return ap - bp;
+        });
+        return out;
+    }
+
+    function ytPostInnertube(ytId, clientCfg, thirdPartyEmbed, callback) {
+        var apiUrl = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
+        var bodyObj = { videoId: ytId, context: { client: clientCfg } };
+        if (thirdPartyEmbed) bodyObj.context.thirdParty = { embedUrl: thirdPartyEmbed };
+        var bodyStr = JSON.stringify(bodyObj);
+
+        if (isTvOrAndroid() && window.Lampa && Lampa.Reguest) {
+            try {
+                var net = new Lampa.Reguest();
+                net.timeout(CASCADE_TIMEOUT);
+                net.native(apiUrl, function (raw) {
+                    try { callback(null, typeof raw === 'object' ? raw : JSON.parse(String(raw))); }
+                    catch (e) { callback(e, null); }
+                }, function () { callback(new Error('innertube native fail'), null); }, bodyStr, {
+                    headers: { 'Content-Type': 'application/json' },
+                    dataType: 'text'
+                });
+                return;
+            } catch (e2) {}
+        }
+        var pBase = getProxyBase();
+        if (!pBase) return callback(new Error('no cors proxy'), null);
+        var xhr;
+        var done = false;
+        function finish(err, data) { if (!done) { done = true; callback(err, data); } }
+        try { xhr = new XMLHttpRequest(); } catch (e3) { return finish(e3, null); }
+        try {
+            xhr.open('POST', buildProxyUrl(apiUrl), true);
+            xhr.timeout = CASCADE_TIMEOUT;
+            xhr.setRequestHeader('Content-Type', 'application/json');
+        } catch (e4) { return finish(e4, null); }
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try { finish(null, JSON.parse(xhr.responseText || '{}')); } catch (ep) { finish(ep, null); }
+            } else finish(new Error('HTTP ' + xhr.status), null);
+        };
+        xhr.onerror = function () { finish(new Error('network'), null); };
+        xhr.ontimeout = function () { finish(new Error('timeout'), null); };
+        try { xhr.send(bodyStr); } catch (e5) { finish(e5, null); }
+    }
+
+    function fetchYtAudioTracks(ytId, prefLang, callback) {
+        if (!YT_ID_RE.test(ytId || '')) return callback([]);
+        if (yt_tracks_cache[ytId]) return callback(yt_tracks_cache[ytId]);
+        var iosClient = { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', hl: prefLang || getLampaLang() };
+        ytPostInnertube(ytId, iosClient, '', function (err, json) {
+            var tracks = (!err && json && json.streamingData) ? extractYtAudioTracks(json.streamingData, prefLang) : [];
+            if (!tracks.length && audio_map[ytId] && audio_map[ytId].length) {
+                for (var i = 0; i < audio_map[ytId].length; i++) {
+                    var c = String(audio_map[ytId][i]).toLowerCase();
+                    tracks.push({ id: c, code: c, name: c.toUpperCase(), auto: false });
+                }
+            }
+            if (tracks.length) yt_tracks_cache[ytId] = tracks;
+            callback(tracks);
+        });
+    }
+
+    // Гибридный каскад Section 10 (без обязательных контейнеров; ноль долгого кеша URL потоков)
+    function resolveHybridCascade(ytId, prefLang, callback) {
+        var lang = prefLang || getLampaLang();
+        var clients = [
+            { client: { clientName: 'WEB_EMBEDDED_PLAYER', clientVersion: '1.20250401.01.00', hl: lang }, tp: 'https://glu.tv/' },
+            { client: { clientName: 'ANDROID_VR', clientVersion: '1.60.19', deviceMake: 'Oculus', deviceModel: 'Quest 3', androidSdkVersion: 32, hl: lang }, tp: '' },
+            { client: { clientName: 'WEB', clientVersion: '2.20250101.01.00', hl: lang }, tp: '' },
+            { client: { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', hl: lang }, tp: '' }
+        ];
+        var ci = 0;
+        var diagReason = '';
+
+        function pickCompatMp4(sd) {
+            var pf = (sd && sd.formats) || [];
+            var best = null;
+            for (var i = 0; i < pf.length; i++) {
+                var f = pf[i];
+                if (!f || !f.url || f.signatureCipher) continue;
+                var mime = String(f.mimeType || '').toLowerCase();
+                // Для совместимости со старыми Smart TV избегаем AV1/VP9, выбираем H.264 + AAC
+                if (/av01|vp09|vp9/.test(mime)) continue;
+                if (mime.indexOf('video/mp4') === -1) continue;
+                if (!best || (parseInt(f.height, 10) || 0) > (parseInt(best.height, 10) || 0)) best = f;
+            }
+            return best ? safeHttpUrl(best.url) : '';
+        }
+
+        function tryLevelA() {
+            if (ci >= clients.length) return tryLevelB();
+            var cfg = clients[ci++];
+            ytPostInnertube(ytId, cfg.client, cfg.tp, function (err, json) {
+                var sd = (!err && json) ? json.streamingData : null;
+                if (sd) {
+                    var tracks = extractYtAudioTracks(sd, lang);
+                    if (tracks.length) yt_tracks_cache[ytId] = tracks;
+                    var hls = safeHttpUrl(sd.hlsManifestUrl || '');
+                    if (hls && isAllowedHost(hls)) {
+                        return callback({ tier: 'A-HLS', url: hls, tracks: tracks });
+                    }
+                    var mp4 = pickCompatMp4(sd);
+                    if (mp4 && isAllowedHost(mp4) && cfg.client.clientName !== 'IOS') {
+                        return callback({ tier: 'A-MP4', url: mp4, tracks: tracks });
+                    }
+                }
+                if (json && json.playabilityStatus && json.playabilityStatus.reason && !diagReason) {
+                    diagReason = stripTags(json.playabilityStatus.reason);
+                }
+                tryLevelA();
+            });
+        }
+
+        function tryLevelB() {
+            var gw = getGatewayApiBase();
+            if (!gw) return tryLevelC();
+            var gwUrl = gw + '/streams/' + encodeURIComponent(ytId);
+            xhrGet(gwUrl, function (err, txt) {
+                if (!err && txt) {
+                    try {
+                        var j = JSON.parse(txt);
+                        var u = safeHttpUrl(j && (j.hls || j.url || (j.videoStreams && j.videoStreams[0] && j.videoStreams[0].url)));
+                        if (u) return callback({ tier: 'B-Gateway', url: u, tracks: yt_tracks_cache[ytId] || [] });
+                    } catch (e) {}
+                }
+                tryLevelC();
+            });
+        }
+
+        function tryLevelC() {
+            var hlsBase = getHlsApiBase();
+            if (!hlsBase) return tryLevelD(diagReason || 'нужен PO Token / внешний резолвер');
+            var q1080 = buildDirectHlsUrl(ytId, lang, 1080);
+            callback({
+                tier: 'C-HLS',
+                url: q1080,
+                quality: {
+                    '1080p': q1080,
+                    '720p': buildDirectHlsUrl(ytId, lang, 720),
+                    '480p': buildDirectHlsUrl(ytId, lang, 480),
+                    'Auto': buildDirectHlsUrl(ytId, lang, 0)
+                },
+                tracks: yt_tracks_cache[ytId] || []
+            });
+        }
+
+        function tryLevelD(reason) {
+            callback({ tier: 'D-Iframe', url: '', reason: reason, tracks: yt_tracks_cache[ytId] || [] });
+        }
+
+        tryLevelA();
+    }
+
+    function openWatchPage(video, langOverride) {
         if (!video || !video.ytId || !window.Lampa || !Lampa.Activity || !Lampa.Activity.push) return;
+        saveRecentCard(video);
         Lampa.Activity.push({
             component: 'glutv_watch',
             title: video.title || MENU_TITLE,
             video: video,
             ytId: video.ytId,
+            langOverride: langOverride || getLampaLang(),
             url: '',
             page: 1
         });
     }
 
-    // Как в vkvideo.js: playDirect -> Lampa.Player.play (автоматически использует внешний плеер из Настройки -> Плеер)
+    // Как в vkvideo.js: playDirect -> Lampa.Player.play (использует внешний плеер из Настройки -> Плеер)
     function playDirect(video, langOverride) {
         if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
-        if (!getHlsApiBase()) {
+        if (Date.now() < play_lock_until) return;
+        play_lock_until = Date.now() + 4000;
+        saveRecentCard(video);
+
+        resolveHybridCascade(video.ytId, langOverride || getLampaLang(), function (res) {
+            if (res && res.url && window.Lampa && Lampa.Player && Lampa.Player.play) {
+                var playData = {
+                    url: res.url,
+                    title: video.title || MENU_TITLE,
+                    subtitles: []
+                };
+                if (res.quality) playData.quality = res.quality;
+                Lampa.Player.play(playData);
+                disableDefaultSubtitles();
+                return;
+            }
+            play_lock_until = 0;
+            if (res && res.reason && window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                Lampa.Noty.show('YouTube: ' + res.reason);
+            }
             var activeComp = '';
             try {
                 if (window.Lampa && Lampa.Activity && Lampa.Activity.active) {
                     activeComp = (Lampa.Activity.active() || {}).component || '';
                 }
             } catch (e) {}
-            if (activeComp !== 'glutv_watch') {
-                openWatchPage(video);
-            } else if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
-                Lampa.Noty.show('HLS API (glutv_hls_api) не настроен');
-            }
-            return;
-        }
-        if (Date.now() < play_lock_until) return;
-        play_lock_until = Date.now() + 4000;
-
-        var urlAuto = buildDirectHlsUrl(video.ytId, langOverride, 0);
-        var q1080 = buildDirectHlsUrl(video.ytId, langOverride, 1080);
-        var q720 = buildDirectHlsUrl(video.ytId, langOverride, 720);
-        var q480 = buildDirectHlsUrl(video.ytId, langOverride, 480);
-
-        if (window.Lampa && Lampa.Player && Lampa.Player.play) {
-            var playData = {
-                url: q1080,
-                title: video.title || MENU_TITLE,
-                quality: {
-                    '1080p': q1080,
-                    '720p': q720,
-                    '480p': q480,
-                    'Auto': urlAuto
-                },
-                subtitles: []
-            };
-            Lampa.Player.play(playData);
-            disableDefaultSubtitles();
-            return;
-        }
-        play_lock_until = 0;
+            if (activeComp !== 'glutv_watch') openWatchPage(video, langOverride);
+        });
     }
 
     function openVideo(video) {
@@ -579,10 +905,10 @@
                 mode = Lampa.Storage.get('glutv_player_mode', 'direct') || 'direct';
             }
         } catch (e) {}
-        if ((isTvOrAndroid() || mode === 'direct') && getHlsApiBase()) {
-            playDirect(video);
-        } else {
+        if (mode === 'watch') {
             openWatchPage(video);
+        } else {
+            playDirect(video);
         }
     }
 
@@ -752,7 +1078,18 @@
                 queue = GLU_GENRES.slice();
                 var initial = queue.splice(0, 3);
                 loadBatch(initial, function (lines) {
-                    var out = [{ title: tr('glu_search', 'Поиск'), results: [searchCard] }].concat(lines);
+                    var out = [{ title: tr('glu_search', 'Поиск'), results: [searchCard] }];
+                    var recent = getRecentList();
+                    if (recent.length) {
+                        for (var r = 0; r < recent.length; r++) recent[r].params = { module: getCardModules() };
+                        out.push({
+                            title: tr('glu_recent', 'Недавно просмотренное'),
+                            results: recent.slice(0, 20),
+                            total_pages: 1,
+                            more: { slug: 'recent' }
+                        });
+                    }
+                    out = out.concat(lines);
                     if (out.length > 1) self.build(out);
                     else self.empty();
                 });
@@ -860,6 +1197,11 @@
             }
 
             setTimeout(function () {
+                if (slug === 'recent') {
+                    allCards = getRecentList();
+                    for (var r = 0; r < allCards.length; r++) allCards[r].params = { module: getCardModules() };
+                    return allCards.length ? slicePage() : (state.loading = false, state.hasMore = false, fail());
+                }
                 if (allCards) return slicePage();
                 gluLoadGenre(slug, function (err, cards) {
                     if (err || !cards || !cards.length) {
@@ -897,7 +1239,8 @@
         this.html.className = 'glu-watch';
         this.iframe = null;
         this.object = object;
-        this.curLang = getLampaLang();
+        this.curLang = (object && object.langOverride) || getLampaLang();
+        this.tracks = [];
     }
 
     WatchPage.prototype.create = function () {
@@ -918,24 +1261,64 @@
         extBtn.className = 'glu-watch__btn selector';
         extBtn.textContent = tr('glu_ext_player', 'Открыть в плеере Lampa (внешний)');
         extBtn.addEventListener('click', function () {
+            play_lock_until = 0;
             playDirect({ ytId: self.object.ytId, title: (self.object.video && self.object.video.title) || self.object.title || MENU_TITLE }, self.curLang);
         });
         bar.appendChild(extBtn);
 
-        var langBtn = document.createElement('div');
-        langBtn.className = 'glu-watch__btn selector';
-        function updateLangLabel() {
-            langBtn.textContent = tr('glu_lang_switch', 'Язык плеера: ') + self.curLang.toUpperCase();
+        var audioBtn = document.createElement('div');
+        audioBtn.className = 'glu-watch__btn selector';
+        audioBtn.textContent = tr('glu_audio_btn', 'Озвучка: ') + '...';
+        function updateAudioLabel() {
+            if (!self.tracks || self.tracks.length < 2) {
+                audioBtn.textContent = tr('glu_audio_orig', 'Оригинал (1 дорожка)');
+                return;
+            }
+            var cur = self.tracks[0];
+            for (var i = 0; i < self.tracks.length; i++) {
+                if (self.tracks[i].code === self.curLang) { cur = self.tracks[i]; break; }
+            }
+            audioBtn.textContent = tr('glu_audio_btn', 'Озвучка: ') + (cur ? cur.name : self.curLang.toUpperCase()) + ' (' + self.tracks.length + ')';
         }
-        updateLangLabel();
-        langBtn.addEventListener('click', function () {
-            var order = ['ru', 'uk', 'be', 'en'];
-            var idx = order.indexOf(self.curLang);
-            self.curLang = order[(idx + 1) % order.length];
-            updateLangLabel();
-            if (self.iframe) self.iframe.src = gluBuildEmbedUrl(self.object.ytId, self.curLang);
+        fetchYtAudioTracks(this.object.ytId, this.curLang, function (tracks) {
+            self.tracks = tracks || [];
+            updateAudioLabel();
         });
-        bar.appendChild(langBtn);
+        audioBtn.addEventListener('click', function () {
+            if (!self.tracks || self.tracks.length < 2) {
+                if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                    Lampa.Noty.show(tr('glu_audio_inplayer', 'Дорожки доступны в плеере (⚙)'));
+                }
+                return;
+            }
+            if (window.Lampa && Lampa.Select && Lampa.Select.show) {
+                var items = [];
+                for (var i = 0; i < self.tracks.length; i++) {
+                    items.push({
+                        title: self.tracks[i].name + (self.tracks[i].auto ? ' (Auto)' : ''),
+                        selected: self.tracks[i].code === self.curLang,
+                        track: self.tracks[i]
+                    });
+                }
+                Lampa.Select.show({
+                    title: tr('glu_audio_pick', 'Выбор озвучки'),
+                    items: items,
+                    onSelect: function (item) {
+                        if (!item || !item.track) return;
+                        self.curLang = item.track.code || 'ru';
+                        updateAudioLabel();
+                        play_lock_until = 0;
+                        if (getHlsApiBase() || getGatewayApiBase()) {
+                            playDirect({ ytId: self.object.ytId, title: (self.object.video && self.object.video.title) || self.object.title || MENU_TITLE }, self.curLang);
+                        } else if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                            Lampa.Noty.show(tr('glu_audio_inplayer', 'Выберите дорожку в ⚙ внутри YouTube-плеера'));
+                        }
+                    },
+                    onBack: function () { try { Lampa.Controller.toggle('content'); } catch (e) {} }
+                });
+            }
+        });
+        bar.appendChild(audioBtn);
         inner.appendChild(bar);
 
         var playerBox = document.createElement('div');
@@ -943,10 +1326,13 @@
         var iframe = document.createElement('iframe');
         iframe.setAttribute('allowfullscreen', 'true');
         iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
+        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
         // Перебиваем <meta name="referrer" content="never"> в Lampac ДО установки src (фикс YouTube Error 153)
         iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         try { iframe.referrerPolicy = 'strict-origin-when-cross-origin'; } catch (e) {}
-        iframe.src = gluBuildEmbedUrl(this.object.ytId, this.curLang);
+        var embedUrl = gluBuildEmbedUrl(this.object.ytId, this.curLang);
+        if (!safeHttpUrl(embedUrl) || !isAllowedHost(embedUrl)) embedUrl = 'about:blank';
+        iframe.src = embedUrl;
         this.iframe = iframe;
         playerBox.appendChild(iframe);
         inner.appendChild(playerBox);
@@ -1076,10 +1462,27 @@
                 description: tr('glu_proxy_descr', 'Используется в браузере; на Android TV запросы идут напрямую')
             }
         });
+        Lampa.SettingsApi.addParam({
+            component: 'glutv',
+            param: { name: 'glutv_gateway_api', type: 'input', values: '', default: DEFAULT_GATEWAY_API },
+            field: {
+                name: tr('glu_gw_name', 'Резервный шлюз (Piped / Invidious / Cobalt)'),
+                description: tr('glu_gw_descr', 'Опционально: URL шлюза для Уровня B каскада')
+            }
+        });
+        Lampa.SettingsApi.addParam({
+            component: 'glutv',
+            param: { name: 'glutv_hls_api', type: 'input', values: '', default: DEFAULT_HLS_API },
+            field: {
+                name: tr('glu_hls_name', 'HLS-резолвер (yt-hls.m3u8)'),
+                description: tr('glu_hls_descr', 'Опционально: Уровень C для 1080p/4K + озвучек')
+            }
+        });
     }
 
     function init() {
         initLang();
+        installHistoryIsolation();
         var style = document.createElement('style');
         style.textContent = STYLE;
         document.head.appendChild(style);
@@ -1107,13 +1510,16 @@
         svc: SVC_NAME,
         getLampaLang: getLampaLang,
         getTargetAudioLangs: getTargetAudioLangs,
+        extractVideoId: extractVideoId,
         gluParseGenreHtml: gluParseGenreHtml,
         gluLoadGenre: gluLoadGenre,
         gluSortCards: gluSortCards,
         gluBuildEmbedUrl: gluBuildEmbedUrl,
+        getRecentList: getRecentList,
+        saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
         safeHttpUrl: safeHttpUrl,
-        esc: esc
+        stripTags: stripTags
     };
 
     try { installSearchProtection(); } catch (e) {}
