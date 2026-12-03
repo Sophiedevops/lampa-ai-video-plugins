@@ -84,6 +84,24 @@
 
 ---
 
+## 🧪 `glutv_v2.js` — Glu.tv AI v2 (тестовая ветка рядом с `glutv.js`)
+
+![Glu.tv AI v2](https://img.shields.io/badge/Glu.tv-v2%20Test-13C2C2?style=flat-square)
+
+- Отдельный параллельный вариант (`Glu.tv AI v2`, полностью изолированные ключи настроек и «Недавно просмотренное» — можно устанавливать одновременно с `glutv.js` для сравнения на разных устройствах).
+- Упрощены настройки на Android/ТВ: убраны 3 пустых поля со значением `undefined`, оставлен чистый переключатель **«Плеер для Glu.tv AI»** (`direct` по умолчанию; `CORS-прокси` отображается только в Desktop Web).
+- В нативный Innertube-запрос добавлены клиентские заголовки `User-Agent` / `X-YouTube-Client-Name` / `X-YouTube-Client-Version` (`IOS 20.10.4` первым) + генерация DASH `.mpd` (`blob:#.mpd`) для встроенного `dashjs` при наличии прокси.
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv_v2.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv_v2.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv_v2.js`
+
+---
+
 ## ✨ `aiscenix.js` — Aiscenix AI
 
 ![Aiscenix AI](https://img.shields.io/badge/Aiscenix-AI%20Films%20%26%20Series-1890FF?style=flat-square)
