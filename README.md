@@ -72,7 +72,8 @@
 
 - Кураторский каталог полностью **ИИ-сгенерированных фильмов**, короткометражек и фестивального ИИ-кино (**21 официальный раздел сайта**, включая `Новинки`, `Романтика`, `POV`, `Спорт`, `Реклама`, `ASMR`, `Анимация`, `Музыкальные клипы`).
 - Поддержка всех **4 языков Lampa (`ru / uk / be / en`)**, цветные бейджи аудиодорожек (`RU / EN`, `VISUAL`, `EN`).
-- Гибридный YouTube-резолвер (нативное извлечение Innertube без внешнего бэкенда + опциональный `glutv_gateway_api` / `glutv_hls_api`), реальный выбор озвучки (`Озвучка`) и резервная страница просмотра с полными элементами управления.
+- Упрощённые настройки на Android/ТВ (убраны лишние пустые поля `undefined`, режим `direct` по умолчанию; `CORS-прокси` отображается только в Desktop Web).
+- Адаптивное окно просмотра (`58vh` на мобильных и вертикальных экранах, чтобы в меню `⚙` сразу был виден пункт **«Звуковая дорожка»** без прокрутки), честная индикация доступных озвучек (`Озвучки: N (в ⚙ плеера)`) с подсказкой и поддержка опционального внешнего HLS/Gateway-резолвера (`glutv_hls_api` / `glutv_gateway_api`).
 
 **Ссылки для подключения (3 CDN-варианта):**
 - **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
@@ -81,24 +82,6 @@
   `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js`
 - **Вариант 3 (Прямая ссылка GitHub):**
   `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js`
-
----
-
-## 🧪 `glutv_v2.js` — Glu.tv AI v2 (тестовая ветка рядом с `glutv.js`)
-
-![Glu.tv AI v2](https://img.shields.io/badge/Glu.tv-v2%20Test-13C2C2?style=flat-square)
-
-- Отдельный параллельный вариант (`Glu.tv AI v2`, полностью изолированные ключи настроек и «Недавно просмотренное» — можно устанавливать одновременно с `glutv.js` для сравнения на разных устройствах).
-- Упрощены настройки на Android/ТВ: убраны 3 пустых поля со значением `undefined`, оставлен чистый переключатель **«Плеер для Glu.tv AI»** (`direct` по умолчанию; `CORS-прокси` отображается только в Desktop Web).
-- В нативный Innertube-запрос добавлены клиентские заголовки `User-Agent` / `X-YouTube-Client-Name` / `X-YouTube-Client-Version` (`IOS 20.10.4` первым) + генерация DASH `.mpd` (`blob:#.mpd`) для встроенного `dashjs` при наличии прокси.
-
-**Ссылки для подключения (3 CDN-варианта):**
-- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
-  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv_v2.js`
-- **Вариант 2 (Statically CDN — резервный прокси):**
-  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv_v2.js`
-- **Вариант 3 (Прямая ссылка GitHub):**
-  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv_v2.js`
 
 ---
 
