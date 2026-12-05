@@ -147,6 +147,7 @@
         bili_stream_fail: { ru: 'Bilibili: поток недоступен', uk: 'Bilibili: потік недоступний', en: 'Bilibili: stream unavailable', be: 'Bilibili: паток недаступны' },
         bili_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', en: 'Recently Watched', be: 'Нядаўна прагледзенае' },
         bili_vlc_hint: { ru: 'Bilibili CDN блокирует UA плеера VLC (403). Задайте CORS-прокси или откройте в DDDPlayer/Vimu', uk: 'Bilibili CDN блокує UA плеєра VLC (403). Вкажіть CORS-проксі або відкрийте у DDDPlayer/Vimu', en: 'Bilibili CDN blocks VLC UA (403). Set CORS proxy or use DDDPlayer/Vimu', be: 'Bilibili CDN блакуе UA плэера VLC (403). Пакажыце CORS-проксі або адкрыйце ў DDDPlayer/Vimu' },
+        bili_vlc_inner_hint: { ru: 'Bilibili CDN блокирует VLC/FFmpeg (403) — открыто во встроенном плеере Lampa', uk: 'Bilibili CDN блокує VLC/FFmpeg (403) — відкрито у вбудованому плеєрі Lampa', en: 'Bilibili CDN blocks VLC/FFmpeg (403) — switched to Lampa built-in player', be: 'Bilibili CDN блакуе VLC/FFmpeg (403) — адкрыта ва ўбудаваным плэеры Lampa' },
         bili_vlc_name: { ru: 'Прокси для VLC на Android', uk: 'Проксі для VLC на Android', en: 'Proxy for VLC on Android', be: 'Проксі для VLC на Android' },
         bili_vlc_descr: { ru: 'Обход 403-блокировки User-Agent LibVLC через CORS-прокси', uk: 'Обхід 403-блокування User-Agent LibVLC через CORS-проксі', en: 'Bypass Bilibili 403 on LibVLC User-Agent via CORS proxy', be: 'Абыход 403-блакавання User-Agent LibVLC праз CORS-проксі' },
         bili_vlc_auto: { ru: 'Авто (при выборе VLC)', uk: 'Авто (при виборі VLC)', en: 'Auto (when VLC selected)', be: 'Аўта (пры выбары VLC)' },
@@ -740,18 +741,47 @@
         return (video && video.bvid && map[video.bvid]) || null;
     }
 
-    function isVlcSelected() {
+    function isBlockedExternalPlayer() {
         try {
             if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
                 var pa = String(Lampa.Storage.get('player_android', '') || '');
                 var p = String(Lampa.Storage.get('player', '') || '');
-                return /vlc/i.test(pa + ' ' + p);
+                var nw = String(Lampa.Storage.get('player_nw_path', '') || '');
+                var re = /(?:^|[\\\/_.\-\s])(vlc|libvlc|kmplayer|lavf|ffmpeg|ffplay)(?:\.exe|$|[\\\/_.\-\s])/i;
+                if (re.test(pa) || re.test(p)) return true;
+                if (p === 'other' && re.test(nw)) return true;
             }
         } catch (e) {}
         return false;
     }
 
-    // Плеер (прямой MP4 + заголовки для Android + прокси-обход 403 для VLC)
+    var bili_no_ref_active = false;
+    function installBiliVideoNoReferrer() {
+        bili_no_ref_active = true;
+        function applyNoRef() {
+            if (!bili_no_ref_active) return;
+            try {
+                var vids = document.querySelectorAll('video.player-video__video, video');
+                for (var i = 0; i < vids.length; i++) {
+                    vids[i].referrerPolicy = 'no-referrer';
+                    vids[i].setAttribute('referrerpolicy', 'no-referrer');
+                }
+            } catch (e) {}
+        }
+        applyNoRef();
+        try {
+            if (window.Lampa && Lampa.PlayerVideo && Lampa.PlayerVideo.listener && !Lampa.PlayerVideo.listener.__biliNoRef) {
+                Lampa.PlayerVideo.listener.__biliNoRef = true;
+                Lampa.PlayerVideo.listener.follow('create', function () { applyNoRef(); });
+            }
+            if (window.Lampa && Lampa.Player && Lampa.Player.listener && !Lampa.Player.listener.__biliNoRefOff) {
+                Lampa.Player.listener.__biliNoRefOff = true;
+                Lampa.Player.listener.follow('destroy', function () { bili_no_ref_active = false; });
+            }
+        } catch (e2) {}
+    }
+
+    // Плеер (прямой MP4 + заголовки для Android + обход 403 для VLC/FFmpeg)
     function playDirect(video) {
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 5000;
@@ -766,12 +796,13 @@
                         vlcMode = Lampa.Storage.get('bilibili_vlc_proxy', 'auto') || 'auto';
                     }
                 } catch (e) {}
-                var pBase = getProxyBase();
-                var vlcActive = isVlcSelected();
-                if (pBase && (vlcMode === 'always' || (vlcMode === 'auto' && vlcActive))) {
+                var pBase = safeHttpUrl(getProxyBase());
+                var blockedExt = isBlockedExternalPlayer();
+                var forceInner = false;
+                if (pBase && (vlcMode === 'always' || (vlcMode === 'auto' && blockedExt))) {
                     playUrl = buildProxyUrl(res.url);
-                } else if (!pBase && vlcActive && window.Lampa && Lampa.Noty && Lampa.Noty.show) {
-                    Lampa.Noty.show(tr('bili_vlc_hint', 'Bilibili CDN блокирует UA плеера VLC (403). Укажите CORS-прокси или используйте DDDPlayer/Vimu'));
+                } else if (!pBase && blockedExt && vlcMode !== 'off') {
+                    forceInner = true;
                 }
 
                 var playData = {
@@ -783,6 +814,13 @@
                     },
                     subtitles: []
                 };
+                if (forceInner) {
+                    playData.launch_player = 'inner';
+                    installBiliVideoNoReferrer();
+                    if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                        Lampa.Noty.show(tr('bili_vlc_inner_hint', 'Bilibili CDN блокирует VLC/FFmpeg (403) — открыто во встроенном плеере Lampa'));
+                    }
+                }
                 Lampa.Player.play(playData);
                 disableDefaultSubtitles();
                 return;
@@ -1367,6 +1405,7 @@
         biliSearch: biliSearch,
         biliResolveStream: biliResolveStream,
         biliBuildEmbedUrl: biliBuildEmbedUrl,
+        isBlockedExternalPlayer: isBlockedExternalPlayer,
         getRecentList: getRecentList,
         saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
