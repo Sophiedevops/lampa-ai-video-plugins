@@ -8,7 +8,18 @@
   <img src="https://img.shields.io/badge/Category-AI%20Video-722ED1?style=flat-square" alt="AI Video">
 </p>
 
-Набор из **5 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
+Набор из **6 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
+
+## ⚡ Быстрая установка (все 6 плагинов)
+
+| Плагин | Описание | Githack CDN (основная) | Statically CDN (резерв) | GitHub Raw |
+| :--- | :--- | :--- | :--- | :--- |
+| `bilibili.js` | Bilibili (720p MP4) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/bilibili.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js` |
+| `dailymotion.js` | Dailymotion (HLS 1080p) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/dailymotion.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js` |
+| `huangguo.js` | Huangguo Drama 18+ (AI Shorts) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/huangguo.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js` |
+| `glutv.js` | Glu.tv AI Cinema | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
+| `aiscenix.js` | Aiscenix AI (фильмы и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aiscenix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` |
+| `aifilmflix.js` | AIFilmFlix (ИИ-кино и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
 
 ---
 
@@ -103,11 +114,32 @@
 
 ---
 
+## 🎥 `aifilmflix.js` — AIFilmFlix
+
+![AIFilmFlix](https://img.shields.io/badge/AIFilmFlix-AI%20Films%20%26%20Series-13C2C2?style=flat-square)
+
+- Бесплатные **ИИ-фильмы, сериалы и короткометражки** с платформы [aifilmflix.com](https://aifilmflix.com/) без регистрации (воспроизведение прямо в плеере Lampa).
+- Полки каталога: **Главная** (полки), **17 жанров**, **Сериалы** (выбор серии и плейлист `Lampa.Player.playlist`), **Авторы**, **Новинки** и **Поиск** (с подсказкой ввода латиницей); вертикальные ролики **9:16** скрыты по умолчанию.
+- **Адаптивный профиль устройства (`Авто`):**
+  - 🪶 **Бережный режим (Low-RAM)** — для старых Smart TV / **LG webOS 2013**: H.264/AAC до `720p`, постеры `mqdefault.jpg`, лимит `12` карточек на полку, очистка кэша, DOM и `iframe` при выходе.
+  - 🚀 **Полный режим** — без ограничений для современных Android TV и ПК: AV1 / VP9 / H.264 до `4K 2160p`, постеры `hqdefault.jpg`, `15` карточек на полку.
+- **Воспроизведение:** YouTube Innertube `IOS` / `ANDROID` + DASH MPD с автоподбором аудио и VTT-субтитров, Vimeo / Upload, встроенный `WatchPage` `iframe`-фолбэк, изолированная история просмотра `aif_recent_v1`.
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js`
+
+---
+
 ## 🔐 Нативный транспорт и безопасность
 
 - 🛡️ **Android TV / Smart TV:** запросы идут через нативный HTTP-транспорт (`Lampa.Reguest().native()`) без `jsonp` и без `eval`.
 - 🔒 **Защита от XSS и инъекций:** строгое экранирование и санитизация метаданных (`esc()` / `stripHtml()` / `sanitizeText()`), валидация ссылок (`safeHttpUrl()`), белый список доменов (`isAllowedHost`), лимит размера ответа (`1 МБ`) и `sandbox` для резервных `iframe`.
-- 🕓 **Изолированная история просмотра:** карточки всех 5 плагинов не засоряют общую историю Lampa — у каждого плагина своя полка **«Недавно просмотренное»**.
+- 🕓 **Изолированная история просмотра:** карточки всех 6 плагинов не засоряют общую историю Lampa — у каждого плагина своя полка **«Недавно просмотренное»**.
 - ⚙️ **Строгий ES5:** полная совместимость со старыми WebView (включая Android 7.x).
 - 🔇 **Субтитры по умолчанию отключены** (`subtitles: []` + отключение `textTracks`), антифрод-паузы при скролле.
 - 📌 **Аккуратное меню:** все плагины добавляются в конец основного списка (выше «Настройки» / «Консоль»).
