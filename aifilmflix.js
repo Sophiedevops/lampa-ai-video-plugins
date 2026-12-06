@@ -21,6 +21,11 @@
     var NET_CACHE_TTL = 5 * 60 * 1000;
     var YT_CACHE_MAX = 10;
     var YT_CACHE_TTL = 20 * 60 * 1000;
+    var AUDIO_CACHE_MAX = 48;
+    var AUDIO_CACHE_TTL = 6 * 60 * 60 * 1000;
+    var AUDIO_BREAKER_MS = 15 * 60 * 1000;
+    var AUDIO_PROBE_DEBOUNCE_MS = 650;
+    var AUDIO_PROBE_COOLDOWN_MS = 2500;
 
     var ALLOWED_HOSTS = [
         'aifilmflix.com',
@@ -70,6 +75,7 @@
         'aifilmflix_max_quality',
         'aifilmflix_poster_quality',
         'aifilmflix_audio_lang',
+        'aifilmflix_audio_badge',
         'aifilmflix_subtitle_lang',
         'aifilmflix_max_cards_row',
         'aifilmflix_proxy_enabled',
@@ -87,6 +93,7 @@
         '.card--aifilmflix .card__img { object-fit: cover; }',
         '.card--aifilmflix .card__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; max-height: 2.6em; }',
         '.card__aif-badge { position: absolute; left: 0.6em; bottom: 0.6em; padding: 0.2em 0.45em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.78); font-size: 0.78em; font-weight: 700; line-height: 1.2; color: #fff; }',
+        '.card__aif-audio { position: absolute; right: 0.6em; bottom: 0.6em; padding: 0.18em 0.45em; border-radius: 0.35em; background: rgba(16, 185, 129, 0.88); color: #fff; font-size: 0.72em; font-weight: 700; line-height: 1.2; text-transform: uppercase; pointer-events: none; z-index: 2; }',
         '.card__aif-score { position: absolute; right: 0.6em; top: 0.6em; padding: 0.2em 0.45em; border-radius: 0.4em; background: rgba(24, 144, 255, 0.9); font-size: 0.74em; font-weight: 700; color: #fff; }',
         '.card--aif-tile .card__view { background: rgba(255, 255, 255, 0.08); }',
         '.card--aif-tile .card__img { display: none !important; }',
@@ -136,6 +143,8 @@
         aif_poster_descr:       { ru: 'Авто: mqdefault (320x180) на старых ТВ, hqdefault на новых', uk: 'Авто: mqdefault (320x180) на старих ТБ, hqdefault на нових', be: 'Аўта: mqdefault (320x180) на старых ТБ, hqdefault на новых', en: 'Auto: mqdefault (320x180) on legacy TVs, hqdefault on modern devices' },
         aif_audio_lang:         { ru: 'Язык аудио', uk: 'Мова аудіо', be: 'Мова аўдыё', en: 'Audio language' },
         aif_audio_descr:        { ru: 'Предпочитаемая аудиодорожка при наличии дубляжа', uk: 'Бажана аудіодоріжка за наявності дубляжу', be: 'Пераважная аўдыёдарожка пры наяўнасці дубляжу', en: 'Preferred audio track when dubbing is available' },
+        aif_audio_badge:        { ru: 'Значок языка аудио', uk: 'Значок мови аудіо', be: 'Значок мовы аўдыё', en: 'Audio language badge' },
+        aif_audio_badge_descr:  { ru: 'Показывать на карточке значок выбранной озвучки при наличии дубляжа', uk: 'Показувати на картці значок обраного озвучення за наявності дубляжу', be: 'Паказваць на картцы значок абранай агучкі пры наяўнасці дубляжу', en: 'Show preferred audio dub badge on focused cards when available' },
         aif_subtitle_lang:      { ru: 'Язык субтитров', uk: 'Мова субтитрів', be: 'Мова субтытраў', en: 'Subtitle language' },
         aif_subtitle_descr:     { ru: 'Язык субтитров (с автопереводом при наличии дорожки)', uk: 'Мова субтитрів (з автоперекладом за наявності доріжки)', be: 'Мова субтытраў (з аўтаперакладам пры наяўнасці дарожкі)', en: 'Preferred subtitle track language' },
         aif_max_cards_row:      { ru: 'Карточек в ряду', uk: 'Карток у ряді', be: 'Картак у шэрагу', en: 'Cards per row' },
@@ -182,6 +191,14 @@
     var card_modules = null;
     var play_lock_until = 0;
     var activeTimers = [];
+    var audioLangCache = {};
+    var audioLangOrder = [];
+    var audioProbeTimer = null;
+    var audioProbeSeq = 0;
+    var audioProbeGen = 0;
+    var audioProbeInFlight = false;
+    var audioProbeLastAt = 0;
+    var audioProbeBlockedUntil = 0;
 
     /* =========================== Polyfills & Utils ========================== */
 
@@ -748,13 +765,13 @@
                 if (settled) return;
                 settled = true;
                 removeActiveNet(net);
-                if (onProxy) onProxy();
+                if (onProxy) onProxy(err);
                 else deliver(err, '');
             }, postBody, { headers: headers, dataType: 'text' });
             return net;
         } catch (e) {
             removeActiveNet(null);
-            if (onProxy) onProxy();
+            if (onProxy) onProxy(e);
             else deliver(e, '');
             return null;
         }
@@ -811,13 +828,24 @@
             callback(null, out);
         }
 
-        function viaProxy() {
+        function isHttpBlockErr(err) {
+            if (!err) return false;
+            if (err.status === 429 || err.status === 403) return true;
+            var s = String(err.message || err || '');
+            return s.indexOf('http_429') !== -1 || s.indexOf('http_403') !== -1;
+        }
+
+        function viaProxy(origErr) {
             proxyChain(safe, {
                 method: method,
                 headers: headers,
                 body: opts.body,
                 timeout: timeoutMs
             }, function (err, body) {
+                if (err && isHttpBlockErr(origErr)) {
+                    deliver(origErr, body);
+                    return;
+                }
                 deliver(err, body);
             });
         }
@@ -838,7 +866,7 @@
             timeout: timeoutMs
         }, function (err, body) {
             if (!err) deliver(null, body);
-            else viaProxy();
+            else viaProxy(err);
         });
     }
 
@@ -2033,6 +2061,9 @@
     function buildYtResult(data, videoId, opts) {
         var sd = data.streamingData || {};
         var adaptive = sd.adaptiveFormats || [];
+        if (videoId && adaptive && adaptive.length) {
+            setCachedAudioLangs(videoId, extractAudioLangs(adaptive));
+        }
         var muxed = sd.formats || [];
         var durMs = parseInt(sd.approxDurationMs, 10) || 0;
         var duration = durMs ? Math.round(durMs / 1000) : (parseInt(data.videoDetails && data.videoDetails.lengthSeconds, 10) || 0);
@@ -2346,6 +2377,305 @@
         }
         activeBlobUrls.length = 0;
         ytCache = {};
+    }
+
+    /* =========================== Audio Language Badge ======================= */
+
+    function extractAudioLangs(adaptiveFormats) {
+        var out = [], seen = {}, i, f, mt, tid, code;
+        if (!adaptiveFormats || !adaptiveFormats.length) return out;
+        for (i = 0; i < adaptiveFormats.length; i++) {
+            f = adaptiveFormats[i];
+            if (!f) continue;
+            mt = (f.mimeType || '').toLowerCase();
+            if (mt.indexOf('audio/') !== 0) continue;
+            tid = (f.audioTrack && f.audioTrack.id) ? String(f.audioTrack.id).toLowerCase() : '';
+            if (!tid) continue;
+            code = tid.split('.')[0].split('-')[0].split('_')[0].replace(/[^a-z]/g, '');
+            if (code === 'ua') code = 'uk';
+            if (!code || code === 'und' || seen[code]) continue;
+            seen[code] = 1;
+            out.push(code);
+        }
+        return out;
+    }
+
+    function removeAudioCacheKey(videoId) {
+        delete audioLangCache[videoId];
+        for (var i = audioLangOrder.length - 1; i >= 0; i--) {
+            if (audioLangOrder[i] === videoId) audioLangOrder.splice(i, 1);
+        }
+    }
+
+    function getCachedAudioLangs(videoId) {
+        if (!videoId) return null;
+        var key = String(videoId);
+        var entry = audioLangCache[key];
+        if (!entry) return null;
+        if ((nowMs() - entry.t) >= AUDIO_CACHE_TTL) {
+            removeAudioCacheKey(key);
+            return null;
+        }
+        return entry.langs;
+    }
+
+    function setCachedAudioLangs(videoId, langs) {
+        if (!videoId) return;
+        var key = String(videoId);
+        var clean = [];
+        if (langs && langs.length) {
+            for (var i = 0; i < langs.length; i++) {
+                if (langs[i]) clean.push(String(langs[i]));
+            }
+        }
+        if (Object.prototype.hasOwnProperty.call(audioLangCache, key)) {
+            audioLangCache[key] = { langs: clean, t: nowMs() };
+            return;
+        }
+        audioLangCache[key] = { langs: clean, t: nowMs() };
+        audioLangOrder.push(key);
+        while (audioLangOrder.length > AUDIO_CACHE_MAX) {
+            var oldest = audioLangOrder.shift();
+            if (oldest !== undefined) delete audioLangCache[oldest];
+        }
+    }
+
+    function isAudioBadgeEnabled() {
+        var mode = String(getSetting('aifilmflix_audio_badge', 'auto')).toLowerCase();
+        if (mode === '0' || mode === 'false' || mode === 'off') return false;
+        if (mode === '1' || mode === 'true' || mode === 'on') return true;
+        if (isTvOrAndroid()) return !isLegacyTv();
+        return trimStr(String(getSetting('aifilmflix_proxy', '') || '')) !== '';
+    }
+
+    function getTargetBadgeLang() {
+        var pref = trimStr(String(getSetting('aifilmflix_audio_lang', 'ru') || 'ru')).toLowerCase();
+        if (!pref || pref === 'auto') pref = getLampaLang();
+        if (pref === 'original' || pref === 'off') return '';
+        pref = pref.split('-')[0].split('_')[0].replace(/[^a-z]/g, '');
+        if (pref === 'ua') pref = 'uk';
+        return pref;
+    }
+
+    function tripAudioBreaker(ms) {
+        var dur = (typeof ms === 'number' && ms > 0) ? ms : AUDIO_BREAKER_MS;
+        audioProbeBlockedUntil = nowMs() + dur;
+        return audioProbeBlockedUntil;
+    }
+
+    function isCardInDom(cardEl) {
+        if (!cardEl) return false;
+        if (typeof cardEl.isConnected === 'boolean') return cardEl.isConnected;
+        if (typeof document !== 'undefined' && document.body && typeof document.body.contains === 'function') {
+            return document.body.contains(cardEl);
+        }
+        return Boolean(cardEl.parentNode);
+    }
+
+    function clearAudioBadge(cardEl) {
+        if (!cardEl || typeof cardEl.querySelector !== 'function') return;
+        var existing = cardEl.querySelector('.card__aif-audio');
+        if (existing && existing.parentNode) {
+            existing.parentNode.removeChild(existing);
+        }
+    }
+
+    function renderAudioBadge(cardEl, langs) {
+        if (!cardEl || typeof cardEl.querySelector !== 'function') return false;
+        var view = cardEl.querySelector('.card__view');
+        if (!view) return false;
+        var target = getTargetBadgeLang();
+        if (!target || !langs || !langs.length) {
+            clearAudioBadge(cardEl);
+            return false;
+        }
+        var found = false;
+        for (var i = 0; i < langs.length; i++) {
+            if (String(langs[i]).toLowerCase() === target) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            clearAudioBadge(cardEl);
+            return false;
+        }
+        var badge = view.querySelector ? view.querySelector('.card__aif-audio') : cardEl.querySelector('.card__aif-audio');
+        if (!badge) {
+            badge = document.createElement('div');
+            badge.className = 'card__aif-audio';
+            view.appendChild(badge);
+        }
+        badge.textContent = target.toUpperCase();
+        return true;
+    }
+
+    function cancelAudioProbe() {
+        audioProbeSeq++;
+        if (audioProbeTimer) {
+            clearTimeout(audioProbeTimer);
+            audioProbeTimer = null;
+        }
+    }
+
+    function clearAudioProbeState(preserveCache) {
+        cancelAudioProbe();
+        audioProbeGen++;
+        audioProbeInFlight = false;
+        if (!preserveCache) {
+            audioLangCache = {};
+            audioLangOrder = [];
+            audioProbeLastAt = 0;
+            audioProbeBlockedUntil = 0;
+        }
+    }
+
+    function probeCardAudioLang(videoId, callback) {
+        callback = typeof callback === 'function' ? callback : noop;
+        var id = extractYtId(videoId) || '';
+        if (!id) {
+            callback(new Error('invalid_id'), [], 'invalid');
+            return null;
+        }
+        var cached = getCachedAudioLangs(id);
+        if (cached !== null) {
+            callback(null, cached, 'cache');
+            return null;
+        }
+        var now = nowMs();
+        if (now < audioProbeBlockedUntil) {
+            callback(null, [], 'blocked');
+            return null;
+        }
+        if (audioProbeInFlight) {
+            callback(null, [], 'busy');
+            return null;
+        }
+        if (audioProbeLastAt > 0) {
+            var cooldownMs = AUDIO_PROBE_COOLDOWN_MS + Math.floor(Math.random() * 1200);
+            if ((now - audioProbeLastAt) < cooldownMs) {
+                callback(null, [], 'cooldown');
+                return null;
+            }
+        }
+
+        var payload;
+        try {
+            payload = JSON.stringify({
+                videoId: id,
+                context: {
+                    client: {
+                        clientName: 'IOS',
+                        clientVersion: '20.10.4',
+                        deviceMake: 'Apple',
+                        deviceModel: 'iPhone16,2',
+                        osName: 'iPhone',
+                        osVersion: '18.3.2.22D82',
+                        hl: 'en',
+                        gl: 'US'
+                    }
+                },
+                contentCheckOk: true,
+                racyCheckOk: true
+            });
+        } catch (e) {
+            callback(e, [], 'error');
+            return null;
+        }
+
+        audioProbeInFlight = true;
+        audioProbeLastAt = now;
+        var probeGen = audioProbeGen;
+        var settled = false;
+
+        return netRequest('https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false', {
+            method: 'POST',
+            timeout: 10000,
+            truncate: false,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-YouTube-Client-Name': '5',
+                'X-YouTube-Client-Version': '20.10.4'
+            },
+            body: payload
+        }, function (err, bodyStr) {
+            if (settled) return;
+            settled = true;
+            if (probeGen === audioProbeGen) audioProbeInFlight = false;
+
+            if (err) {
+                var em = String(err.message || err || '');
+                if (err.status === 429 || err.status === 403 ||
+                    em.indexOf('http_429') !== -1 || em.indexOf('http_403') !== -1 ||
+                    (bodyStr && String(bodyStr).indexOf('LOGIN_REQUIRED') !== -1)) {
+                    tripAudioBreaker();
+                    callback(err, [], 'blocked');
+                    return;
+                }
+                callback(err, [], 'error');
+                return;
+            }
+
+            if (!bodyStr || typeof bodyStr !== 'string') {
+                callback(new Error('empty_response'), [], 'error');
+                return;
+            }
+
+            var j = null;
+            try { j = JSON.parse(bodyStr); } catch (e2) { j = null; }
+            if (!j || typeof j !== 'object') {
+                callback(new Error('invalid_json'), [], 'error');
+                return;
+            }
+
+            var st = (j.playabilityStatus && j.playabilityStatus.status) ? String(j.playabilityStatus.status) : '';
+            if (st === 'LOGIN_REQUIRED' || st === 'ERROR' || st === 'UNPLAYABLE') {
+                if (st === 'LOGIN_REQUIRED') {
+                    tripAudioBreaker();
+                    callback(new Error(st), [], 'blocked');
+                    return;
+                }
+                callback(new Error(st), [], 'unplayable');
+                return;
+            }
+
+            var adaptive = (j.streamingData && j.streamingData.adaptiveFormats) ? j.streamingData.adaptiveFormats : [];
+            var langs = extractAudioLangs(adaptive);
+            setCachedAudioLangs(id, langs);
+            callback(null, langs, 'ok');
+        });
+    }
+
+    function scheduleAudioProbe(videoId, cardEl) {
+        cancelAudioProbe();
+        if (!isAudioBadgeEnabled()) return;
+        var id = extractYtId(videoId) || '';
+        if (!id) return;
+
+        var cached = getCachedAudioLangs(id);
+        if (cached !== null) {
+            if (cardEl && isCardInDom(cardEl)) renderAudioBadge(cardEl, cached);
+            return;
+        }
+
+        if (nowMs() < audioProbeBlockedUntil) return;
+
+        var mySeq = audioProbeSeq;
+        audioProbeTimer = setTimeout(function () {
+            audioProbeTimer = null;
+            if (mySeq !== audioProbeSeq) return;
+            if (!isAudioBadgeEnabled()) return;
+            if (cardEl && !isCardInDom(cardEl)) return;
+
+            probeCardAudioLang(id, function (err, langs, reason) {
+                if (mySeq !== audioProbeSeq) return;
+                if (!err && langs && (reason === 'ok' || reason === 'cache')) {
+                    if (cardEl && isCardInDom(cardEl)) {
+                        renderAudioBadge(cardEl, langs);
+                    }
+                }
+            });
+        }, AUDIO_PROBE_DEBOUNCE_MS);
     }
 
     /* =========================== Isolated History =========================== */
@@ -2737,6 +3067,12 @@
                     s.textContent = String(data.score);
                     view.appendChild(s);
                 }
+                var ytId = data.ytId || extractYtId(data.embed || data.src || '');
+                if (!data.is_tile && !data.is_search && !data.is_creator && ytId &&
+                    getSetting('aifilmflix_audio_badge', 'auto') !== '0') {
+                    var cached = getCachedAudioLangs(ytId);
+                    if (cached && cached.length) renderAudioBadge(root, cached);
+                }
             }
         }
     };
@@ -2815,6 +3151,20 @@
                 if (bg && typeof Lampa !== 'undefined' && Lampa.Background && Lampa.Background.change) {
                     Lampa.Background.change(bg);
                 }
+                var root = domOf(this.html);
+                var ytId = video.ytId || extractYtId(video.embed || video.src || '');
+                if (ytId && isAudioBadgeEnabled()) {
+                    var cached = getCachedAudioLangs(ytId);
+                    if (cached !== null) {
+                        if (cached.length) renderAudioBadge(root, cached);
+                        else clearAudioBadge(root);
+                    } else {
+                        scheduleAudioProbe(ytId, root);
+                    }
+                }
+            },
+            onBlur: function () {
+                cancelAudioProbe();
             }
         });
     }
@@ -2979,6 +3329,7 @@
                 clearTrackedTimers();
                 clearNetCache();
                 cleanupYoutube();
+                clearAudioProbeState(true);
                 cleanupComponentDom(this);
             }
         });
@@ -3048,6 +3399,7 @@
                 clearTrackedTimers();
                 clearNetCache();
                 cleanupYoutube();
+                clearAudioProbeState(true);
                 cleanupComponentDom(this);
             }
         });
@@ -3192,6 +3544,7 @@
                 clearTrackedTimers();
                 clearNetCache();
                 cleanupYoutube();
+                clearAudioProbeState(true);
                 cleanupComponentDom(this);
             }
         });
@@ -3310,6 +3663,7 @@
         clearTrackedTimers();
         clearNetCache();
         cleanupYoutube();
+        clearAudioProbeState(true);
     };
     WatchPage.prototype.render = function (js) {
         return js ? this.html : $(this.html);
@@ -3421,6 +3775,11 @@
                 'en': 'English',
                 'original': tr('aif_original', 'Original')
             }, 'ru'],
+            ['aifilmflix_audio_badge', 'aif_audio_badge', 'aif_audio_badge_descr', 'select', {
+                'auto': tr('aif_auto', 'Auto'),
+                '1': tr('aif_on', 'On'),
+                '0': tr('aif_off', 'Off')
+            }, 'auto'],
             ['aifilmflix_subtitle_lang', 'aif_subtitle_lang', 'aif_subtitle_descr', 'select', {
                 'ru': 'Русский',
                 'uk': 'Українська',
@@ -3454,6 +3813,7 @@
         clearTrackedTimers();
         clearNetCache();
         cleanupYoutube();
+        clearAudioProbeState(true);
         play_lock_until = 0;
     }
 
@@ -3547,6 +3907,18 @@
             pushRecent: pushRecent,
             getRecentCards: getRecentCards,
             openCardOrPlay: openCardOrPlay,
+            extractAudioLangs: extractAudioLangs,
+            getCachedAudioLangs: getCachedAudioLangs,
+            setCachedAudioLangs: setCachedAudioLangs,
+            isAudioBadgeEnabled: isAudioBadgeEnabled,
+            getTargetBadgeLang: getTargetBadgeLang,
+            probeCardAudioLang: probeCardAudioLang,
+            scheduleAudioProbe: scheduleAudioProbe,
+            cancelAudioProbe: cancelAudioProbe,
+            clearAudioProbeState: clearAudioProbeState,
+            renderAudioBadge: renderAudioBadge,
+            clearAudioBadge: clearAudioBadge,
+            tripAudioBreaker: tripAudioBreaker,
             destroyUI: destroyUI,
             clearAll: clearAll
         };
