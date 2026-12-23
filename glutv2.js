@@ -4,7 +4,7 @@
     if (window.glutv2_lampa_plugin) return;
     window.glutv2_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.1.0';
     var SVC_NAME = 'glutv2';
     var MENU_TITLE = 'Glu.tv v2';
     var HISTORY_SOURCE = 'glutv2';
@@ -122,13 +122,8 @@
         glu2_search_hint: { ru: 'Поиск ИИ-фильмов на Glu.tv', uk: 'Пошук ШІ-фільмів на Glu.tv', be: 'Пошук ШІ-фільмаў на Glu.tv', en: 'Search AI films on Glu.tv' },
         glu2_search_empty: { ru: 'Ничего не найдено', uk: 'Нічого не знайдено', be: 'Нічога не знойдзена', en: 'Nothing found' },
         glu2_back: { ru: 'Назад', uk: 'Назад', be: 'Назад', en: 'Back' },
-        glu2_ext_player: { ru: 'Открыть в плеере Lampa (внешний)', uk: 'Відкрити в плеєрі Lampa (зовнішній)', be: 'Адкрыць у плэеры Lampa (знешні)', en: 'Open in Lampa / External Player' },
-        glu2_mode_name: { ru: 'Плеер для Glu.tv v2', uk: 'Плеєр для Glu.tv v2', be: 'Плэер для Glu.tv v2', en: 'Player for Glu.tv v2' },
-        glu2_mode_descr: { ru: 'Встроенный YouTube-плеер Lampa (без рамки), прямой поток (гибридный каскад) или страница просмотра (iframe)', uk: 'Вбудований YouTube-плеєр Lampa (без рамки), прямий потік (гібридний каскад) або сторінка перегляду (iframe)', be: 'Убудаваны YouTube-плэер Lampa (без рамкі), прамы паток (гібрыдны каскад) або старонка прагляду (iframe)', en: 'Built-in Lampa YouTube player (clean), direct stream (hybrid cascade), or Watch page (iframe)' },
-        glu2_mode_youtube: { ru: 'Плеер Lampa (YouTube без рамки)', uk: 'Плеєр Lampa (YouTube без рамки)', be: 'Плэер Lampa (YouTube без рамкі)', en: 'Lampa Player (Clean YouTube)' },
-        glu2_clean_yt_btn: { ru: 'Плеер YouTube (без рамки)', uk: 'Плеєр YouTube (без рамки)', be: 'Плэер YouTube (без рамкі)', en: 'Clean YouTube Player' },
-        glu2_mode_direct: { ru: 'Гибридный каскад → Плеер Lampa', uk: 'Гібридний каскад → Плеєр Lampa', be: 'Гібрыдны каскад → Плэер Lampa', en: 'Hybrid Cascade → Lampa Player' },
-        glu2_mode_watch: { ru: 'Страница просмотра (iframe)', uk: 'Сторінка перегляду (iframe)', be: 'Старонка прагляду (iframe)', en: 'Watch Page (iframe)' },
+        glu2_ytdlp_name: { ru: 'URL локального YT-DLP шлюза (опционально)', uk: 'URL локального YT-DLP шлюзу (опціонально)', be: 'URL лакальнага YT-DLP шлюза (апцыянальна)', en: 'Local YT-DLP Gateway URL (optional)' },
+        glu2_ytdlp_descr: { ru: 'Для внешних плееров (Vimu/VLC); например http://192.168.1.128:8765', uk: 'Для зовнішніх плеєрів (Vimu/VLC); наприклад http://192.168.1.128:8765', be: 'Для знешніх плэераў (Vimu/VLC); напрыклад http://192.168.1.128:8765', en: 'For external players (Vimu/VLC); e.g. http://192.168.1.128:8765' },
         glu2_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', be: 'Нядаўна прагледзенае', en: 'Recently Watched' },
         glu2_audio_btn: { ru: 'Озвучка: ', uk: 'Озвучка: ', be: 'Агучка: ', en: 'Audio Track: ' },
         glu2_audio_in_gear: { ru: 'Озвучки: ', uk: 'Озвучки: ', be: 'Агучкі: ', en: 'Audio tracks: ' },
@@ -973,8 +968,91 @@
         });
     }
 
+    function getGlobalPlayerSetting() {
+        var val = '';
+        try {
+            if (window.Lampa && Lampa.Storage) {
+                if (typeof Lampa.Storage.field === 'function') {
+                    val = Lampa.Storage.field('player');
+                }
+                if ((val == null || val === '') && typeof Lampa.Storage.get === 'function') {
+                    val = Lampa.Storage.get('player', 'inner');
+                }
+            }
+        } catch (e) {}
+        var norm = String(val == null ? '' : val).replace(/^\s+|\s+$/g, '').toLowerCase();
+        return norm || 'inner';
+    }
+
+    function isInnerPlayerSetting(p) {
+        var norm = String(p == null ? '' : p).replace(/^\s+|\s+$/g, '').toLowerCase();
+        return norm === '' || norm === 'inner' || norm === 'lampa' || norm === 'ios';
+    }
+
+    function getYtDlpServer() {
+        var raw = '';
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') {
+                raw = Lampa.Storage.get('glutv2_ytdlp_server', '') || '';
+            }
+        } catch (e) {}
+        var clean = safeHttpUrl(raw);
+        return clean ? clean.replace(/\/+$/, '') : '';
+    }
+
+    function playViaYtDlpServer(video, server, lang) {
+        if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
+        var base = safeHttpUrl(server).replace(/\/+$/, '');
+        if (!base) return;
+        if (Date.now() < play_lock_until) return;
+        play_lock_until = Date.now() + 2500;
+        var id = String(video.ytId);
+        var useLang = lang || getLampaLang();
+        var rawTitle = video.title || video.name || MENU_TITLE;
+        var title = stripTags(rawTitle) || MENU_TITLE;
+        var playUrl = base + '/play?id=' + encodeURIComponent(id) +
+            '&max_h=1080&lang=' + encodeURIComponent(useLang) + '&codec=h264';
+        var subCode = (useLang === 'original') ? 'en' : String(useLang);
+        var subsList = [
+            {
+                label: subCode + ' (YT-DLP)',
+                url: base + '/subtitles?id=' + encodeURIComponent(id) + '&lang=' + encodeURIComponent(useLang)
+            }
+        ];
+        if (subCode !== 'en') {
+            subsList.push({
+                label: 'en',
+                url: base + '/subtitles?id=' + encodeURIComponent(id) + '&lang=en'
+            });
+        }
+        var playItem = {
+            title: title,
+            url: playUrl,
+            subtitles: subsList
+        };
+        saveRecentCard(video);
+        try {
+            if (window.Lampa && Lampa.Player && typeof Lampa.Player.play === 'function') {
+                Lampa.Player.play(playItem);
+                if (typeof Lampa.Player.playlist === 'function') {
+                    Lampa.Player.playlist([playItem]);
+                }
+                return;
+            }
+            throw new Error('Lampa.Player.play unavailable');
+        } catch (e) {
+            play_lock_until = 0;
+            try {
+                if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                    Lampa.Noty.show('YT-DLP: ' + (e && e.message ? e.message : 'fallback'));
+                }
+            } catch (en) {}
+            playYoutubeNative(video, [video]);
+        }
+    }
+
     // Как в vkvideo.js: playDirect -> Lampa.Player.play (использует внешний плеер из Настройки -> Плеер)
-    function playDirect(video, langOverride) {
+    function playDirect(video, langOverride, list) {
         if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 4000;
@@ -996,13 +1074,16 @@
             if (res && res.reason && window.Lampa && Lampa.Noty && Lampa.Noty.show) {
                 Lampa.Noty.show('YouTube: ' + res.reason);
             }
-            var activeComp = '';
-            try {
-                if (window.Lampa && Lampa.Activity && Lampa.Activity.active) {
-                    activeComp = (Lampa.Activity.active() || {}).component || '';
-                }
-            } catch (e) {}
-            if (activeComp !== 'glutv2_watch') openWatchPage(video, langOverride);
+            if (
+                isTvOrAndroid() &&
+                window.Lampa && Lampa.Storage && Lampa.Storage.field &&
+                Lampa.Storage.field('player_launch_trailers') == 'youtube' &&
+                window.Android && typeof Android.openYoutube === 'function'
+            ) {
+                Android.openYoutube(video.ytId);
+                return;
+            }
+            playYoutubeNative(video, list);
         });
     }
 
@@ -1080,18 +1161,16 @@
 
     function openVideo(video, list) {
         if (!video || !video.ytId) return;
-        var mode = 'youtube';
-        try {
-            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
-                mode = Lampa.Storage.get('glutv2_player_mode', 'youtube') || 'youtube';
-            }
-        } catch (e) {}
-        if (mode === 'watch') {
-            openWatchPage(video);
-        } else if (mode === 'direct') {
-            playDirect(video);
-        } else {
+        var gp = getGlobalPlayerSetting();
+        if (isInnerPlayerSetting(gp)) {
             playYoutubeNative(video, list);
+        } else {
+            var server = getYtDlpServer();
+            if (server) {
+                playViaYtDlpServer(video, server, getLampaLang());
+            } else {
+                playDirect(video, null, list);
+            }
         }
     }
 
@@ -1458,27 +1537,6 @@
         backBtn.addEventListener('click', function () { Lampa.Activity.backward(); });
         bar.appendChild(backBtn);
 
-        var cleanYtBtn = document.createElement('div');
-        cleanYtBtn.className = 'glu2-watch__btn selector';
-        cleanYtBtn.textContent = tr('glu2_clean_yt_btn', 'Плеер YouTube (без рамки)');
-        cleanYtBtn.addEventListener('click', function () {
-            play_lock_until = 0;
-            var v = self.object.video || { ytId: self.object.ytId, title: self.object.title || MENU_TITLE };
-            if (!v.ytId) v.ytId = self.object.ytId;
-            if (!v.title) v.title = self.object.title || MENU_TITLE;
-            playYoutubeNative(v, [v]);
-        });
-        bar.appendChild(cleanYtBtn);
-
-        var extBtn = document.createElement('div');
-        extBtn.className = 'glu2-watch__btn selector';
-        extBtn.textContent = tr('glu2_ext_player', 'Открыть в плеере Lampa (внешний)');
-        extBtn.addEventListener('click', function () {
-            play_lock_until = 0;
-            playDirect({ ytId: self.object.ytId, title: (self.object.video && self.object.video.title) || self.object.title || MENU_TITLE }, self.curLang);
-        });
-        bar.appendChild(extBtn);
-
         var audioBtn = document.createElement('div');
         audioBtn.className = 'glu2-watch__btn selector';
         audioBtn.textContent = tr('glu2_audio_btn', 'Озвучка: ') + '...';
@@ -1670,19 +1728,10 @@
         });
         Lampa.SettingsApi.addParam({
             component: 'glutv2',
-            param: {
-                name: 'glutv2_player_mode',
-                type: 'select',
-                values: {
-                    youtube: tr('glu2_mode_youtube', 'Плеер Lampa (YouTube без рамки)'),
-                    direct: tr('glu2_mode_direct', 'Гибридный каскад → Плеер Lampa'),
-                    watch: tr('glu2_mode_watch', 'Страница просмотра (iframe)')
-                },
-                default: 'youtube'
-            },
+            param: { name: 'glutv2_ytdlp_server', type: 'input', values: '', default: '' },
             field: {
-                name: tr('glu2_mode_name', 'Плеер для Glu.tv v2'),
-                description: tr('glu2_mode_descr', 'Встроенный YouTube-плеер Lampa (без рамки), прямой поток (гибридный каскад) или страница просмотра (iframe)')
+                name: tr('glu2_ytdlp_name', 'URL локального YT-DLP шлюза (опционально)'),
+                description: tr('glu2_ytdlp_descr', 'Для внешних плееров (Vimu/VLC); например http://192.168.1.128:8765')
             }
         });
         if (!isTvOrAndroid()) {
@@ -1727,6 +1776,9 @@
         svc: SVC_NAME,
         getLampaLang: getLampaLang,
         getTargetAudioLangs: getTargetAudioLangs,
+        getGlobalPlayerSetting: getGlobalPlayerSetting,
+        isInnerPlayerSetting: isInnerPlayerSetting,
+        getYtDlpServer: getYtDlpServer,
         extractVideoId: extractVideoId,
         gluParseGenreHtml: gluParseGenreHtml,
         gluLoadGenre: gluLoadGenre,
@@ -1734,6 +1786,7 @@
         gluBuildEmbedUrl: gluBuildEmbedUrl,
         buildYoutubePlayItem: buildYoutubePlayItem,
         playYoutubeNative: playYoutubeNative,
+        openVideo: openVideo,
         getRecentList: getRecentList,
         saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
