@@ -403,7 +403,7 @@
     function addLang(dict) {
         if (!dict) return;
         for (var k in dict) {
-            if (Object.prototype.hasOwnProperty.call(dict, k)) {
+            if (Object.prototype.hasOwnProperty.call(dict, k) && isSafeKey(k)) {
                 LANG[k] = dict[k];
             }
         }
@@ -542,6 +542,111 @@
 
     /* =========================== URL & Security ============================= */
 
+    function isSafeKey(k) {
+        return typeof k === 'string' && k.length > 0 && k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+    }
+
+    function safeJsonParse(str, fallback) {
+        try {
+            return JSON.parse(str, function (k, v) {
+                if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
+                return v;
+            });
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function isPrivateIpv4Octets(a, b) {
+        if (a === 0 || a === 10 || a === 127) return true;
+        if (a === 169 && b === 254) return true;
+        if (a === 172 && b >= 16 && b <= 31) return true;
+        if (a === 192 && b === 168) return true;
+        return false;
+    }
+
+    function parseIpv4Part(part) {
+        if (!part || typeof part !== 'string') return NaN;
+        if (/^0x[0-9a-f]+$/i.test(part)) return parseInt(part, 16);
+        if (/^0[0-7]+$/.test(part)) return parseInt(part, 8);
+        if (/^\d+$/.test(part)) return parseInt(part, 10);
+        return NaN;
+    }
+
+    function isPrivateOrLocalHost(host) {
+        if (!host || typeof host !== 'string') return false;
+        var h = trimStr(host).toLowerCase();
+        if (!h) return false;
+        if (h.charAt(0) === '[' && h.charAt(h.length - 1) === ']') {
+            h = h.slice(1, h.length - 1);
+        }
+        while (h.length > 0 && h.charAt(h.length - 1) === '.') {
+            h = h.slice(0, h.length - 1);
+        }
+        if (!h) return false;
+
+        if (h === 'localhost' ||
+            (h.length > 10 && h.slice(h.length - 10) === '.localhost') ||
+            (h.length > 6 && h.slice(h.length - 6) === '.local') ||
+            (h.length > 9 && h.slice(h.length - 9) === '.internal')) {
+            return true;
+        }
+
+        if (h.indexOf(':') >= 0) {
+            var zoneIdx = h.indexOf('%');
+            if (zoneIdx >= 0) h = h.slice(0, zoneIdx);
+            if (h === '::1' || h === '::' || h === '0:0:0:0:0:0:0:1' || h === '0:0:0:0:0:0:0:0') return true;
+            if (/^(fc|fd)[0-9a-f]{0,2}:/.test(h)) return true;
+            if (/^fe[89ab][0-9a-f]:/.test(h)) return true;
+            if (/^::ffff:/i.test(h)) {
+                var mapped = h.slice(7);
+                if (mapped.indexOf('.') >= 0) return isPrivateOrLocalHost(mapped);
+                var mHex = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+                if (mHex) {
+                    var hi = parseInt(mHex[1], 16);
+                    return isPrivateIpv4Octets((hi >> 8) & 255, hi & 255);
+                }
+            }
+            return false;
+        }
+
+        var parts = h.split('.');
+        if (parts.length === 1) {
+            var single = parseIpv4Part(parts[0]);
+            if (!isNaN(single) && single >= 0 && single <= 0xFFFFFFFF) {
+                var sa = (single >>> 24) & 255;
+                var sb = (single >>> 16) & 255;
+                return isPrivateIpv4Octets(sa, sb);
+            }
+            return false;
+        }
+
+        if (parts.length >= 2 && parts.length <= 4) {
+            var nums = [];
+            var allNum = true;
+            for (var i = 0; i < parts.length; i++) {
+                var nv = parseIpv4Part(parts[i]);
+                if (isNaN(nv) || nv < 0) {
+                    allNum = false;
+                    break;
+                }
+                nums.push(nv);
+            }
+            if (allNum) {
+                var a = 0, b = 0, valid = false;
+                if (nums.length === 4 && nums[0] <= 255 && nums[1] <= 255 && nums[2] <= 255 && nums[3] <= 255) {
+                    a = nums[0]; b = nums[1]; valid = true;
+                } else if (nums.length === 3 && nums[0] <= 255 && nums[1] <= 255 && nums[2] <= 0xFFFF) {
+                    a = nums[0]; b = nums[1]; valid = true;
+                } else if (nums.length === 2 && nums[0] <= 255 && nums[1] <= 0xFFFFFF) {
+                    a = nums[0]; b = (nums[1] >>> 16) & 255; valid = true;
+                }
+                if (valid) return isPrivateIpv4Octets(a, b);
+            }
+        }
+        return false;
+    }
+
     function isValidHttpUrl(url) {
         if (!url || typeof url !== 'string') return '';
         var s = trimStr(url).replace(/[\u0000-\u001F\u007F]/g, '');
@@ -567,14 +672,20 @@
         if (h >= 0) host = host.slice(0, h);
         var at = host.indexOf('@');
         if (at >= 0) host = host.slice(at + 1);
-        var colon = host.indexOf(':');
-        if (colon >= 0) host = host.slice(0, colon);
+        if (host.charAt(0) === '[') {
+            var closeBr = host.indexOf(']');
+            if (closeBr >= 0) host = host.slice(0, closeBr + 1);
+        } else {
+            var colon = host.indexOf(':');
+            if (colon >= 0) host = host.slice(0, colon);
+        }
         return host.toLowerCase();
     }
 
     function isAllowedHost(url) {
         var host = urlHost(url);
         if (!host) return false;
+        if (isPrivateOrLocalHost(host)) return false;
         for (var i = 0; i < ALLOWED_HOSTS.length; i++) {
             var d = ALLOWED_HOSTS[i];
             if (host === d) return true;
@@ -708,6 +819,7 @@
 
         try {
             xhr.open(method, url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
         } catch (e2) {
             clearTimeout(timer);
             removeActiveNet(xhr);
@@ -1488,8 +1600,7 @@
                 closeIdx = doc.indexOf('</script>', sEnd + 1);
                 if (closeIdx < 0) break;
                 jsonStr = doc.slice(sEnd + 1, closeIdx);
-                data = null;
-                try { data = JSON.parse(jsonStr); } catch (e) { data = null; }
+                data = safeJsonParse(jsonStr, null);
                 if (data) {
                     if (Object.prototype.toString.call(data) === '[object Array]') {
                         rawEps = data;
@@ -1736,7 +1847,8 @@
             var c = cards[i];
             if (!c) continue;
             var uid = c.slug || c.ytId || c.url || c.title;
-            if (uid && seen[uid]) continue;
+            var uidKey = uid ? String(uid) : '';
+            if (uidKey && isSafeKey(uidKey) && Object.prototype.hasOwnProperty.call(seen, uidKey)) continue;
             var hay = (
                 (c.title || '') + ' ' +
                 (c.creator || '') + ' ' +
@@ -1744,7 +1856,7 @@
                 (c.slug || '')
             ).toLowerCase();
             if (hay.indexOf(q) >= 0) {
-                if (uid) seen[uid] = true;
+                if (uidKey && isSafeKey(uidKey)) seen[uidKey] = true;
                 out.push(c);
                 if (out.length >= limit) break;
             }
@@ -1790,8 +1902,9 @@
         function addCard(c) {
             if (!c || pool.length >= 240) return;
             var uid = c.slug || c.ytId || c.url || c.title;
-            if (uid && seen[uid]) return;
-            if (uid) seen[uid] = true;
+            var uidKey = uid ? String(uid) : '';
+            if (uidKey && isSafeKey(uidKey) && Object.prototype.hasOwnProperty.call(seen, uidKey)) return;
+            if (uidKey && isSafeKey(uidKey)) seen[uidKey] = true;
             pool.push(c);
         }
 
@@ -2080,31 +2193,33 @@
 
     function respJson(resp) {
         if (!resp) return null;
-        if (typeof resp === 'string') { try { return JSON.parse(resp); } catch (e) { return null; } }
-        if (typeof resp.body === 'string') { try { return JSON.parse(resp.body); } catch (e) { return null; } }
+        if (typeof resp === 'string') return safeJsonParse(resp, null);
+        if (typeof resp.body === 'string') return safeJsonParse(resp.body, null);
         if (resp.body && typeof resp.body === 'object') return resp.body;
         if (resp.data && typeof resp.data === 'object') return resp.data;
-        if (typeof resp.data === 'string') { try { return JSON.parse(resp.data); } catch (e) { return null; } }
+        if (typeof resp.data === 'string') return safeJsonParse(resp.data, null);
         if (resp.streamingData || resp.playabilityStatus) return resp;
         return null;
     }
 
     function buildQualityMap(muxed, adaptive, limit, mode) {
-        var out = [], seen = {}, i, f, h;
+        var out = [], seen = {}, i, f, h, hKey;
         for (i = 0; i < muxed.length; i++) {
             f = muxed[i];
             if ((f.mimeType || '').indexOf('video/') !== 0 || !vcodecOk(f, mode)) continue;
             h = parseInt(f.height, 10) || 0;
-            if (!h || h > limit || seen[h]) continue;
-            seen[h] = 1;
+            hKey = String(h);
+            if (!h || h > limit || !isSafeKey(hKey) || Object.prototype.hasOwnProperty.call(seen, hKey)) continue;
+            seen[hKey] = 1;
             out.push({ label: h + 'p', height: h, url: f.url || '' });
         }
         for (i = 0; i < adaptive.length; i++) {
             f = adaptive[i];
             if ((f.mimeType || '').indexOf('video/') !== 0 || !vcodecOk(f, mode)) continue;
             h = parseInt(f.height, 10) || 0;
-            if (!h || h > limit || seen[h]) continue;
-            seen[h] = 1;
+            hKey = String(h);
+            if (!h || h > limit || !isSafeKey(hKey) || Object.prototype.hasOwnProperty.call(seen, hKey)) continue;
+            seen[hKey] = 1;
             out.push({ label: h + 'p', height: h, url: '' });
         }
         out.sort(function (a, b) { return b.height - a.height; });
@@ -2242,7 +2357,7 @@
         }
         if (extra) {
             for (var k in extra) {
-                if (Object.prototype.hasOwnProperty.call(extra, k) && !r[k]) r[k] = extra[k];
+                if (Object.prototype.hasOwnProperty.call(extra, k) && isSafeKey(k) && !r[k]) r[k] = extra[k];
             }
             if (!r.embedUrl && extra.url) r.embedUrl = safeHttpUrl(extra.url) || '';
         }
@@ -2269,15 +2384,17 @@
         }
         if (!key) { callback(fallbackWatchPage('', 'youtube', null)); return; }
 
-        var hit = ytCache[key];
+        var hit = isSafeKey(key) ? ytCache[key] : null;
         if (hit && (nowMs() - hit.t) < YT_CACHE_TTL) {
             callback(hit.data);
             return;
         }
 
         function done(res) {
-            ytCache[key] = { t: nowMs(), data: res };
-            pruneYtCache();
+            if (isSafeKey(key)) {
+                ytCache[key] = { t: nowMs(), data: res };
+                pruneYtCache();
+            }
             callback(res);
         }
 
@@ -2447,7 +2564,7 @@
             if (!tid) continue;
             code = tid.split('.')[0].split('-')[0].split('_')[0].replace(/[^a-z]/g, '');
             if (code === 'ua') code = 'uk';
-            if (!code || code === 'und' || seen[code]) continue;
+            if (!code || code === 'und' || !isSafeKey(code) || Object.prototype.hasOwnProperty.call(seen, code)) continue;
             seen[code] = 1;
             out.push(code);
         }
@@ -2455,7 +2572,7 @@
     }
 
     function removeAudioCacheKey(videoId) {
-        delete audioLangCache[videoId];
+        if (isSafeKey(videoId)) delete audioLangCache[videoId];
         for (var i = audioLangOrder.length - 1; i >= 0; i--) {
             if (audioLangOrder[i] === videoId) audioLangOrder.splice(i, 1);
         }
@@ -2464,7 +2581,8 @@
     function getCachedAudioLangs(videoId) {
         if (!videoId) return null;
         var key = String(videoId);
-        var entry = audioLangCache[key];
+        if (!isSafeKey(key)) return null;
+        var entry = Object.prototype.hasOwnProperty.call(audioLangCache, key) ? audioLangCache[key] : null;
         if (!entry) return null;
         if ((nowMs() - entry.t) >= AUDIO_CACHE_TTL) {
             removeAudioCacheKey(key);
@@ -2476,6 +2594,7 @@
     function setCachedAudioLangs(videoId, langs) {
         if (!videoId) return;
         var key = String(videoId);
+        if (!isSafeKey(key)) return;
         var clean = [];
         if (langs && langs.length) {
             for (var i = 0; i < langs.length; i++) {
@@ -2490,7 +2609,7 @@
         audioLangOrder.push(key);
         while (audioLangOrder.length > AUDIO_CACHE_MAX) {
             var oldest = audioLangOrder.shift();
-            if (oldest !== undefined) delete audioLangCache[oldest];
+            if (oldest !== undefined && isSafeKey(oldest)) delete audioLangCache[oldest];
         }
     }
 
@@ -2675,8 +2794,7 @@
                 return;
             }
 
-            var j = null;
-            try { j = JSON.parse(bodyStr); } catch (e2) { j = null; }
+            var j = safeJsonParse(bodyStr, null);
             if (!j || typeof j !== 'object') {
                 callback(new Error('invalid_json'), [], 'error');
                 return;
@@ -2767,9 +2885,10 @@
         try {
             if (typeof Lampa !== 'undefined' && Lampa.Storage && Lampa.Storage.get) {
                 var stored = Lampa.Storage.get(RECENT_KEY, []);
+                if (typeof stored === 'string') stored = safeJsonParse(stored, []);
                 if (Object.prototype.toString.call(stored) === '[object Array]') arr = stored;
             } else if (typeof localStorage !== 'undefined') {
-                arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') || [];
+                arr = safeJsonParse(localStorage.getItem(RECENT_KEY) || '[]', []) || [];
             }
         } catch (e) {
             arr = [];
@@ -2814,12 +2933,18 @@
             var cards = (Object.prototype.toString.call(fav.card) === '[object Array]') ? fav.card : [];
             var ownIds = {}, keepIds = {}, i;
             for (i = 0; i < cards.length; i++) {
-                if (cards[i] && cards[i].source === HISTORY_SOURCE) ownIds[String(cards[i].id)] = true;
+                if (cards[i] && cards[i].source === HISTORY_SOURCE) {
+                    var oid = String(cards[i].id);
+                    if (isSafeKey(oid)) ownIds[oid] = true;
+                }
             }
             var otherKeys = ['book', 'like', 'wath'];
             for (var k = 0; k < otherKeys.length; k++) {
                 var arr = (Object.prototype.toString.call(fav[otherKeys[k]]) === '[object Array]') ? fav[otherKeys[k]] : [];
-                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+                for (i = 0; i < arr.length; i++) {
+                    var kid = String(arr[i]);
+                    if (isSafeKey(kid)) keepIds[kid] = true;
+                }
             }
             var changed = false;
             var histKeys = ['history', 'viewed', 'continued'];
@@ -2828,7 +2953,8 @@
                 if (Object.prototype.toString.call(fav[hk]) !== '[object Array]') continue;
                 var nextArr = [];
                 for (i = 0; i < fav[hk].length; i++) {
-                    if (ownIds[String(fav[hk][i])]) { changed = true; continue; }
+                    var hid = String(fav[hk][i]);
+                    if (isSafeKey(hid) && Object.prototype.hasOwnProperty.call(ownIds, hid)) { changed = true; continue; }
                     nextArr.push(fav[hk][i]);
                 }
                 if (nextArr.length !== fav[hk].length) fav[hk] = nextArr;
@@ -2837,7 +2963,8 @@
                 var nextCards = [];
                 for (i = 0; i < cards.length; i++) {
                     var cc = cards[i];
-                    if (!cc || cc.source !== HISTORY_SOURCE || keepIds[String(cc.id)]) nextCards.push(cc);
+                    var ccid = cc ? String(cc.id) : '';
+                    if (!cc || cc.source !== HISTORY_SOURCE || (isSafeKey(ccid) && Object.prototype.hasOwnProperty.call(keepIds, ccid))) nextCards.push(cc);
                 }
                 fav.card = nextCards;
                 Lampa.Storage.set('favorite', fav);
@@ -3049,6 +3176,8 @@
                 var tag = document.createElement('script');
                 tag.src = 'https://www.youtube.com/iframe_api';
                 tag.async = true;
+                tag.referrerPolicy = 'no-referrer';
+                try { if (typeof tag.setAttribute === 'function') tag.setAttribute('referrerpolicy', 'no-referrer'); } catch (erp) {}
                 var head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
                 head.appendChild(tag);
             } catch (ei) {
@@ -3129,7 +3258,7 @@
             var item = src[i];
             if (!item) continue;
             var itemYt = isYtIdValid(item.ytId) ? String(item.ytId) : extractYtId(item.embed || item.src || '');
-            if (!isYtIdValid(itemYt) || seen[itemYt]) continue;
+            if (!isYtIdValid(itemYt) || !isSafeKey(itemYt) || Object.prototype.hasOwnProperty.call(seen, itemYt)) continue;
             seen[itemYt] = true;
             if (itemYt === chosenId) chosenIdx = out.length;
             var fallbackThumb = 'https://i.ytimg.com/vi/' + itemYt + '/hqdefault.jpg';
@@ -3197,7 +3326,7 @@
         if (!isYtIdValid(vidId)) return;
         var normVideo = {};
         for (var vk in video) {
-            if (Object.prototype.hasOwnProperty.call(video, vk)) normVideo[vk] = video[vk];
+            if (Object.prototype.hasOwnProperty.call(video, vk) && isSafeKey(vk)) normVideo[vk] = video[vk];
         }
         normVideo.ytId = vidId;
         pushRecent(normVideo);
@@ -3684,7 +3813,9 @@
                 rel: 0,
                 modestbranding: 1,
                 playsinline: 1,
-                enablejsapi: 1
+                enablejsapi: 1,
+                iv_load_policy: 3,
+                disablekb: 1
             };
             if (ccEnabled) {
                 vars.cc_lang_pref = ccLang;
@@ -3793,6 +3924,7 @@
         try { xhr = new XMLHttpRequest(); } catch (e2) { clearTimeout(timer); return finish(false); }
         try {
             xhr.open('GET', url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
             xhr.timeout = 2500;
         } catch (e3) { clearTimeout(timer); return finish(false); }
         xhr.onreadystatechange = function () {
@@ -3934,7 +4066,7 @@
         var src = (list && list.length) ? list : [video];
         for (var i = 0; i < src.length && playlist.length < 50; i++) {
             var item = buildYoutubePlayItem(src[i]);
-            if (!item || seen[item.id]) continue;
+            if (!item || !isSafeKey(item.id) || Object.prototype.hasOwnProperty.call(seen, item.id)) continue;
             seen[item.id] = true;
             if (item.id === chosen.id) hasChosen = true;
             playlist.push(item);
@@ -5144,6 +5276,9 @@
             addLang: addLang,
             getSetting: getSetting,
             getCardPoster: getCardPoster,
+            isSafeKey: isSafeKey,
+            safeJsonParse: safeJsonParse,
+            isPrivateOrLocalHost: isPrivateOrLocalHost,
             safeHttpUrl: safeHttpUrl,
             isAllowedHost: isAllowedHost,
             isTvOrAndroid: isTvOrAndroid,
