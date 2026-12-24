@@ -4,7 +4,7 @@
     if (window.glutv_lampa_plugin) return;
     window.glutv_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '1.1.0';
+    var PLUGIN_VERSION = '3.1.0';
     var SVC_NAME = 'glutv';
     var MENU_TITLE = 'Glu.tv AI';
     var HISTORY_SOURCE = 'glutv';
@@ -104,14 +104,40 @@
         '.glu-watch { padding: 0 1.5em 3em; }',
         '.glu-watch__inner { margin: 0 auto; max-width: 72em; }',
         '.glu-watch__bar { display: flex; gap: 0.8em; margin-bottom: 0.8em; flex-wrap: wrap; }',
-        '.glu-watch__btn { padding: 0.5em 1em; border-radius: 0.5em; background: rgba(255,255,255,0.12); color: #fff; font-weight: 600; cursor: pointer; }',
+        '.glu-watch__btn { padding: 0.5em 1em; border-radius: 0.5em; background: rgba(255,255,255,0.12); color: #fff; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }',
         '.glu-watch__btn.focus, .glu-watch__btn:hover { background: #fff; color: #000; }',
         '.glu-watch__player { position: relative; padding-top: 56.25%; background: #000; border-radius: 1em; overflow: hidden; }',
         'body.selectbox--open .glu-watch__player { display: none !important; }',
         '.glu-watch__player iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }',
         '.glu-watch__title { margin-top: 0.8em; font-size: 1.5em; font-weight: 600; }',
         '.glu-watch__hint { margin-top: 0.45em; font-size: 1.05em; opacity: 0.72; }',
-        '@media screen and (max-width: 768px), (orientation: portrait) { .glu-watch__player { padding-top: 0; height: 58vh; min-height: 26em; } }',
+        '.glu-yt-overlay { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 9999; background: #000; overflow: hidden; }',
+        '.glu-yt-frame { position: absolute; left: 0; top: -300px; -webkit-transform-origin: left top; transform-origin: left top; -webkit-transform: scale(0.5); transform: scale(0.5); pointer-events: none; }',
+        '.glu-yt-frame iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }',
+        '.glu-yt-status { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); padding: 0.7em 1.3em; border-radius: 0.6em; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 1.35em; font-weight: 600; z-index: 10002; pointer-events: none; text-align: center; }',
+        '.glu-yt-status.is-hidden { display: none; }',
+        '.glu-yt-hud { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.8em 2.2em 1.4em; background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,0.88)); background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.88)); color: #fff; z-index: 10001; pointer-events: none; -webkit-transition: opacity 0.2s ease; transition: opacity 0.2s ease; }',
+        '.glu-yt-hud.is-hidden { opacity: 0; }',
+        '.glu-yt-hud.is-hidden .glu-yt-hud__controls, .glu-yt-hud.is-hidden .glu-yt-hud__bar-hit { pointer-events: none; }',
+        '.glu-yt-hud__title { font-size: 1.45em; font-weight: 600; margin-bottom: 0.35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+        '.glu-yt-hud__meta { font-size: 1.05em; opacity: 0.88; margin-bottom: 0.25em; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }',
+        '.glu-yt-hud__bar-hit { pointer-events: auto; padding: 0.7em 0; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }',
+        '.glu-yt-hud__bar { position: relative; height: 0.42em; background: rgba(255, 255, 255, 0.24); border-radius: 0.21em; overflow: hidden; }',
+        '.glu-yt-hud__buf { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: rgba(255, 255, 255, 0.42); }',
+        '.glu-yt-hud__pos { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: #ff4d4f; }',
+        '.glu-yt-hud__controls { pointer-events: auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 0.65em; margin-top: 0.45em; }',
+        '.glu-yt-ctrl-btn { min-height: 2.8em; padding: 0.45em 1em; border-radius: 0.55em; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 1.05em; font-weight: 600; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: background 0.15s ease, border-color 0.15s ease; transition: background 0.15s ease, border-color 0.15s ease; }',
+        '.glu-yt-ctrl-btn:hover, .glu-yt-ctrl-btn:active { background: rgba(255, 255, 255, 0.3); }',
+        '.glu-yt-ctrl-btn--play { min-width: 3.4em; background: rgba(255, 255, 255, 0.24); }',
+        '.glu-yt-ctrl-btn--cc.is-active { background: rgba(255, 77, 79, 0.88); border-color: rgba(255, 255, 255, 0.45); color: #fff; }',
+        '.glu-yt-ctrl-btn--stop { background: rgba(255, 77, 79, 0.28); border-color: rgba(255, 77, 79, 0.55); }',
+        '.glu-yt-close { position: absolute; top: 1.1em; left: 1.3em; width: 2.8em; height: 2.8em; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 1.25em; font-weight: 700; line-height: 1; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; z-index: 10003; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: opacity 0.2s ease, background 0.15s ease; transition: opacity 0.2s ease, background 0.15s ease; }',
+        '.glu-yt-close:hover, .glu-yt-close:active { background: rgba(255, 77, 79, 0.8); }',
+        '.glu-yt-close.is-hidden { opacity: 0; pointer-events: none; }',
+        '.glu-yt-center-btn { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); width: 4.4em; height: 4.4em; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 1.2em; font-weight: 700; line-height: 1; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; z-index: 10003; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: opacity 0.2s ease, background 0.15s ease; transition: opacity 0.2s ease, background 0.15s ease; }',
+        '.glu-yt-center-btn:hover, .glu-yt-center-btn:active { background: rgba(0, 0, 0, 0.82); }',
+        '.glu-yt-center-btn.is-hidden { opacity: 0; pointer-events: none; }',
+        '@media screen and (max-width: 768px), (orientation: portrait) { .glu-watch__player { padding-top: 0; height: 58vh; min-height: 26em; } .glu-yt-hud { padding: 1.4em 1.2em 1.1em; } .glu-yt-ctrl-btn { min-height: 2.7em; padding: 0.4em 0.78em; font-size: 0.96em; } }',
         '@media screen and (max-width: 480px) { .items-line .card--glutv { width: 18em; } }'
     ].join('\n');
 
@@ -122,11 +148,6 @@
         glu_search_hint: { ru: 'Поиск ИИ-фильмов на Glu.tv', uk: 'Пошук ШІ-фільмів на Glu.tv', be: 'Пошук ШІ-фільмаў на Glu.tv', en: 'Search AI films on Glu.tv' },
         glu_search_empty: { ru: 'Ничего не найдено', uk: 'Нічого не знайдено', be: 'Нічога не знойдзена', en: 'Nothing found' },
         glu_back: { ru: 'Назад', uk: 'Назад', be: 'Назад', en: 'Back' },
-        glu_ext_player: { ru: 'Открыть в плеере Lampa (внешний)', uk: 'Відкрити в плеєрі Lampa (зовнішній)', be: 'Адкрыць у плэеры Lampa (знешні)', en: 'Open in Lampa / External Player' },
-        glu_mode_name: { ru: 'Плеер для Glu.tv AI', uk: 'Плеєр для Glu.tv AI', be: 'Плэер для Glu.tv AI', en: 'Player for Glu.tv AI' },
-        glu_mode_descr: { ru: 'Прямой поток (HLS + аудиодорожки) в плеер из Настройки → Плеер (Vimu/VLC/Встроенный) или страница просмотра', uk: 'Прямий потік у плеєр з Налаштування → Плеєр або сторінка перегляду', be: 'Прамы паток у плэер з Налады → Плэер або старонка прагляду', en: 'Direct HLS stream to Lampa/External player or Watch page' },
-        glu_mode_direct: { ru: 'Гибридный каскад → Плеер Lampa', uk: 'Гібридний каскад → Плеєр Lampa', be: 'Гібрыдны каскад → Плэер Lampa', en: 'Hybrid Cascade → Lampa Player' },
-        glu_mode_watch: { ru: 'Страница просмотра (iframe)', uk: 'Сторінка перегляду (iframe)', be: 'Старонка прагляду (iframe)', en: 'Watch Page (iframe)' },
         glu_recent: { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', be: 'Нядаўна прагледзенае', en: 'Recently Watched' },
         glu_audio_btn: { ru: 'Озвучка: ', uk: 'Озвучка: ', be: 'Агучка: ', en: 'Audio Track: ' },
         glu_audio_in_gear: { ru: 'Озвучки: ', uk: 'Озвучки: ', be: 'Агучкі: ', en: 'Audio tracks: ' },
@@ -156,12 +177,27 @@
         glu_g_ads: { ru: 'ИИ-реклама', uk: 'ШІ-реклама', be: 'ШІ-рэклама', en: 'AI Ads' },
         glu_g_shorts: { ru: 'Короткометражки', uk: 'Короткометражки', be: 'Кароткаметражкі', en: 'Shorts' },
         glu_g_all: { ru: 'Все фильмы Glu.tv', uk: 'Усі фільми Glu.tv', be: 'Усе фільмы Glu.tv', en: 'All Glu.tv Films' },
+        glu_prebuf_name: { ru: 'Предбуферизация старта', uk: 'Передбуферизація старту', be: 'Перадбуферызацыя старту', en: 'Start Pre-buffer' },
+        glu_prebuf_descr: { ru: 'Сколько секунд накопить перед стартом воспроизведения во встроенном оверлее YouTube', uk: 'Скільки секунд накопичити перед стартом відтворення у вбудованому оверлеї YouTube', be: 'Колькі секунд назапасіць перад стартам прайгравання ва ўбудаваным оверлеі YouTube', en: 'Seconds to buffer ahead before playback starts in clean YouTube overlay' },
+        glu_prebuf_0: { ru: 'Выкл (0 сек)', uk: 'Вимк (0 сек)', be: 'Выкл (0 сек)', en: 'Off (0s)' },
+        glu_prebuf_5: { ru: '5 сек', uk: '5 сек', be: '5 сек', en: '5s' },
+        glu_prebuf_8: { ru: '8 сек', uk: '8 сек', be: '8 сек', en: '8s' },
+        glu_ytdlp_name: { ru: 'Сервер yt-dlp (для внешнего плеера)', uk: 'Сервер yt-dlp (для зовнішнього плеєра)', be: 'Сервер yt-dlp (для знешняга плэера)', en: 'yt-dlp Server (for External Player)' },
+        glu_ytdlp_descr: { ru: 'Опционально: URL (например http://192.168.1.128:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.128:8765), використовується лише якщо у Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.128:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.128:8765), used only when an external player is set in Settings → Player' },
         glu_proxy_name: { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', be: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)' },
         glu_proxy_descr: { ru: 'Используется в браузере; на Android TV запросы идут напрямую', uk: 'Використовується в браузері; на Android TV напряму', be: 'Выкарыстоўваецца ў браўзеры; на Android TV напрамую', en: 'Used on Desktop Web; Android TV connects directly' },
-        glu_gw_name: { ru: 'Резервный шлюз (Piped / Invidious / Cobalt)', uk: 'Резервний шлюз (Piped / Invidious / Cobalt)', be: 'Рэзервовы шлюз (Piped / Invidious / Cobalt)', en: 'Gateway API (Piped / Invidious / Cobalt)' },
-        glu_gw_descr: { ru: 'Опционально: URL шлюза для Уровня B каскада', uk: 'Опціонально: URL шлюзу для Рівня B каскаду', be: 'Апцыянальна: URL шлюза для Узроўня B каскаду', en: 'Optional Level B fallback gateway URL' },
-        glu_hls_name: { ru: 'HLS-резолвер (yt-hls.m3u8)', uk: 'HLS-резолвер (yt-hls.m3u8)', be: 'HLS-рэзолвер (yt-hls.m3u8)', en: 'HLS Resolver (yt-hls.m3u8)' },
-        glu_hls_descr: { ru: 'Опционально: Уровень C для 1080p/4K + переключения озвучек в Vimu/VLC', uk: 'Опціонально: Рівень C для 1080p/4K + озвучок', be: 'Апцыянальна: Узровень C для 1080p/4K + агучак', en: 'Optional Level C resolver for 1080p HLS & multi-audio' }
+        glu_buffering: { ru: 'Буферизация...', uk: 'Буферизація...', be: 'Буферызацыя...', en: 'Buffering...' },
+        glu_loading: { ru: 'Загрузка плеера...', uk: 'Завантаження плеєра...', be: 'Загрузка плэера...', en: 'Loading player...' },
+        glu_sec: { ru: 'сек', uk: 'сек', be: 'сек', en: 's' },
+        glu_cc_on: { ru: 'Субтитры', uk: 'Субтитри', be: 'Субтытры', en: 'CC' },
+        glu_cc_off: { ru: 'Субтитры: выкл', uk: 'Субтитри: вимк', be: 'Субтытры: выкл', en: 'CC: off' },
+        glu_paused: { ru: 'Пауза', uk: 'Пауза', be: 'Паўза', en: 'Paused' },
+        glu_stop: { ru: 'Стоп', uk: 'Стоп', be: 'Стоп', en: 'Stop' },
+        glu_close: { ru: 'Закрыть', uk: 'Закрити', be: 'Закрыць', en: 'Close' },
+        glu_rewind_15: { ru: '⏪ -15с', uk: '⏪ -15с', be: '⏪ -15с', en: '⏪ -15s' },
+        glu_forward_15: { ru: '+15с ⏩', uk: '+15с ⏩', be: '+15с ⏩', en: '+15s ⏩' },
+        glu_yt_fallback: { ru: 'Оверлей YouTube недоступен — системный плеер', uk: 'Оверлей YouTube недоступний — системний плеєр', be: 'Оверлей YouTube недаступны — сістэмны плэер', en: 'YouTube overlay unavailable — falling back to native player' },
+        glu_ytdlp_offline: { ru: 'Сервер yt-dlp недоступен — пробуем резервный запуск', uk: 'Сервер yt-dlp недоступний — пробуємо резервний запуск', be: 'Сервер yt-dlp недаступны — спрабуем рэзервовы запуск', en: 'yt-dlp server unreachable — trying fallback' }
     };
 
     var api_queue = [];
@@ -171,6 +207,12 @@
     var audio_map = {};
     var yt_tracks_cache = {};
     var card_modules = null;
+    var yt_api_state = 'idle';
+    var yt_api_cbs = [];
+    var yt_api_timer = null;
+    var yt_api_poll = null;
+    var yt_overlay_seq = 0;
+    var active_yt_overlay = null;
 
     function initLang() {
         if (window.Lampa && Lampa.Lang && Lampa.Lang.add) Lampa.Lang.add(LANG);
@@ -957,6 +999,880 @@
         tryLevelA();
     }
 
+    function getGlobalPlayerSetting() {
+        var val = '';
+        try {
+            if (window.Lampa && Lampa.Storage) {
+                if (typeof Lampa.Storage.field === 'function') {
+                    val = Lampa.Storage.field('player');
+                }
+                if ((val == null || val === '') && typeof Lampa.Storage.get === 'function') {
+                    val = Lampa.Storage.get('player', 'inner');
+                }
+            }
+        } catch (e) {}
+        var norm = String(val == null ? '' : val).replace(/^\s+|\s+$/g, '').toLowerCase();
+        return norm || 'inner';
+    }
+
+    function isInnerPlayerSetting(p) {
+        var v = String(p == null ? '' : p).toLowerCase().replace(/^\s+|\s+$/g, '');
+        return v === '' || v === 'inner' || v === 'lampa' || v === 'ios';
+    }
+
+    function getYtDlpServer() {
+        var raw = '';
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                raw = Lampa.Storage.get('glutv_ytdlp_server', '') || '';
+            }
+        } catch (e) {}
+        return safeHttpUrl(raw).replace(/\/+$/, '');
+    }
+
+    function getSettingPrebuf() {
+        var raw = '5';
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                raw = Lampa.Storage.get('glutv_prebuf', '5');
+            }
+        } catch (e) {}
+        var n = parseInt(String(raw == null ? '5' : raw), 10);
+        if (n === 0 || n === 5 || n === 8) return n;
+        return 5;
+    }
+
+    function isAndroidPlatform() {
+        try {
+            if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+                if (Lampa.Platform.is('android')) return true;
+            }
+        } catch (e) {}
+        return /Android/i.test(navigator.userAgent || '');
+    }
+
+    function tryAndroidOpenYoutube(ytId) {
+        if (!ytId || !YT_ID_RE.test(ytId)) return false;
+        if (!isAndroidPlatform()) return false;
+        var launch = '';
+        try {
+            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
+                launch = String(Lampa.Storage.get('player_launch_trailers', '') || '').toLowerCase();
+            }
+        } catch (e) {}
+        if (launch === 'youtube' && window.Android && typeof window.Android.openYoutube === 'function') {
+            try {
+                window.Android.openYoutube(ytId);
+                return true;
+            } catch (e2) {}
+        }
+        return false;
+    }
+
+    function getCurrentControllerName() {
+        try {
+            if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
+                var en = Lampa.Controller.enabled();
+                if (en && en.name) return String(en.name);
+            }
+        } catch (e) {}
+        return 'content';
+    }
+
+    function formatTime(sec) {
+        var s = Math.max(0, Math.floor(sec || 0));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var r = s % 60;
+        var ms = (m < 10 ? '0' : '') + m;
+        var rs = (r < 10 ? '0' : '') + r;
+        if (h > 0) return h + ':' + ms + ':' + rs;
+        return ms + ':' + rs;
+    }
+
+    function safeCallPlayerNum(player, method) {
+        try {
+            if (player && typeof player[method] === 'function') {
+                var v = player[method]();
+                return (typeof v === 'number' && !isNaN(v)) ? v : 0;
+            }
+        } catch (e) {}
+        return 0;
+    }
+
+    function flushYtApiCbs(err) {
+        if (yt_api_timer) {
+            clearTimeout(yt_api_timer);
+            yt_api_timer = null;
+        }
+        if (yt_api_poll) {
+            clearInterval(yt_api_poll);
+            yt_api_poll = null;
+        }
+        var cbs = yt_api_cbs.slice();
+        yt_api_cbs = [];
+        for (var i = 0; i < cbs.length; i++) {
+            try { cbs[i](err || null); } catch (e) {}
+        }
+    }
+
+    function onGluYtApiReady() {
+        if (window.YT && typeof window.YT.Player === 'function') {
+            yt_api_state = 'ready';
+            flushYtApiCbs(null);
+        }
+    }
+
+    function loadYouTubeIframeApi(cb) {
+        if (window.YT && typeof window.YT.Player === 'function') {
+            yt_api_state = 'ready';
+            cb(null);
+            return;
+        }
+        if (yt_api_state === 'ready') {
+            yt_api_state = 'idle';
+        }
+        yt_api_cbs.push(cb);
+        if (yt_api_state === 'loading') return;
+
+        yt_api_state = 'loading';
+        var prevReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function () {
+            if (typeof prevReady === 'function' && prevReady !== onGluYtApiReady) {
+                try { prevReady(); } catch (e) {}
+            }
+            onGluYtApiReady();
+        };
+
+        yt_api_poll = setInterval(function () {
+            if (window.YT && typeof window.YT.Player === 'function') {
+                onGluYtApiReady();
+            }
+        }, 200);
+
+        yt_api_timer = setTimeout(function () {
+            if (yt_api_state === 'loading') {
+                yt_api_state = 'idle';
+                flushYtApiCbs(new Error('YouTube IFrame API timeout'));
+            }
+        }, 8000);
+
+        var exists = false;
+        try {
+            var scripts = document.getElementsByTagName('script');
+            for (var i = 0; i < scripts.length; i++) {
+                var src = scripts[i].getAttribute('src') || '';
+                if (src.indexOf('youtube.com/iframe_api') !== -1) {
+                    exists = true;
+                    break;
+                }
+            }
+        } catch (es) {}
+
+        if (!exists) {
+            try {
+                var tag = document.createElement('script');
+                tag.src = 'https://www.youtube.com/iframe_api';
+                tag.async = true;
+                var head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
+                head.appendChild(tag);
+            } catch (ei) {
+                yt_api_state = 'idle';
+                flushYtApiCbs(ei);
+            }
+        }
+    }
+
+    function applyCaptions(player, lang, enable) {
+        if (!player) return;
+        try {
+            if (enable === false) {
+                if (typeof player.unloadModule === 'function') {
+                    try { player.unloadModule('captions'); } catch (eu) {}
+                }
+                if (typeof player.setOption === 'function') {
+                    try { player.setOption('captions', 'track', {}); } catch (eo) {}
+                }
+                return;
+            }
+            if (typeof player.loadModule === 'function') player.loadModule('captions');
+            if (typeof player.setOption === 'function') {
+                player.setOption('captions', 'track', { languageCode: lang || getLampaLang() });
+            }
+        } catch (e) {}
+    }
+
+    function closeCleanYtOverlay(restoreController) {
+        var session = active_yt_overlay;
+        if (!session) return;
+        active_yt_overlay = null;
+        session.destroyed = true;
+
+        if (session.prebufTimer) {
+            clearInterval(session.prebufTimer);
+            session.prebufTimer = null;
+        }
+        if (session.hudTimer) {
+            clearTimeout(session.hudTimer);
+            session.hudTimer = null;
+        }
+        if (session.progressTimer) {
+            clearInterval(session.progressTimer);
+            session.progressTimer = null;
+        }
+        if (session.resizeHandler) {
+            try { window.removeEventListener('resize', session.resizeHandler); } catch (er) {}
+            session.resizeHandler = null;
+        }
+        if (session.player) {
+            try {
+                if (typeof session.player.destroy === 'function') session.player.destroy();
+            } catch (ep) {}
+            session.player = null;
+        }
+        if (session.overlay && session.overlay.parentNode) {
+            try { session.overlay.parentNode.removeChild(session.overlay); } catch (ed) {}
+        }
+        session.overlay = null;
+
+        if (restoreController) {
+            try {
+                if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.toggle === 'function') {
+                    Lampa.Controller.toggle(session.prevController || 'content');
+                }
+            } catch (ec) {}
+        }
+    }
+
+    function normalizeCleanPlaylist(video, list) {
+        var out = [];
+        var seen = {};
+        var src = (list && list.length) ? list : [video];
+        var chosenId = String(video.ytId);
+        var chosenIdx = -1;
+        for (var i = 0; i < src.length && out.length < 50; i++) {
+            var item = src[i];
+            if (!item || !item.ytId || !YT_ID_RE.test(item.ytId)) continue;
+            var id = String(item.ytId);
+            if (seen[id]) continue;
+            seen[id] = true;
+            if (id === chosenId) chosenIdx = out.length;
+            out.push({
+                id: id,
+                ytId: id,
+                title: stripTags(item.title || item.name || MENU_TITLE) || MENU_TITLE,
+                name: stripTags(item.title || item.name || MENU_TITLE) || MENU_TITLE,
+                slug: String(item.slug || ''),
+                genre: String(item.genre || ''),
+                img: safeHttpUrl(item.img || item.poster || ('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg')),
+                poster: safeHttpUrl(item.poster || item.img || ('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg')),
+                background: safeHttpUrl(item.background || item.poster || ('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'))
+            });
+        }
+        if (chosenIdx === -1) {
+            out.unshift({
+                id: chosenId,
+                ytId: chosenId,
+                title: stripTags(video.title || video.name || MENU_TITLE) || MENU_TITLE,
+                name: stripTags(video.title || video.name || MENU_TITLE) || MENU_TITLE,
+                slug: String(video.slug || ''),
+                genre: String(video.genre || ''),
+                img: safeHttpUrl(video.img || video.poster || ('https://i.ytimg.com/vi/' + chosenId + '/hqdefault.jpg')),
+                poster: safeHttpUrl(video.poster || video.img || ('https://i.ytimg.com/vi/' + chosenId + '/hqdefault.jpg')),
+                background: safeHttpUrl(video.background || video.poster || ('https://i.ytimg.com/vi/' + chosenId + '/hqdefault.jpg'))
+            });
+            chosenIdx = 0;
+        }
+        return { playlist: out, index: chosenIdx };
+    }
+
+    function addActiveListener(el, type, handler) {
+        if (!el || typeof el.addEventListener !== 'function') return;
+        try {
+            el.addEventListener(type, handler, { passive: false });
+        } catch (e) {
+            try { el.addEventListener(type, handler, false); } catch (e2) {}
+        }
+    }
+
+    function bindTap(el, fn) {
+        if (!el || typeof fn !== 'function') return;
+        var lastTouchTs = 0;
+        addActiveListener(el, 'touchstart', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        });
+        addActiveListener(el, 'touchend', function (e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            lastTouchTs = Date.now();
+            fn(e);
+        });
+        addActiveListener(el, 'click', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            if (Date.now() - lastTouchTs < 450) return;
+            fn(e);
+        });
+    }
+
+    function openCleanYtPlayer(video, list) {
+        if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
+        saveRecentCard(video);
+
+        var prevCtrl = active_yt_overlay ? active_yt_overlay.prevController : getCurrentControllerName();
+        closeCleanYtOverlay(false);
+
+        var plInfo = normalizeCleanPlaylist(video, list);
+        var lang = getLampaLang();
+        var prebufSec = getSettingPrebuf();
+        var seq = ++yt_overlay_seq;
+        var elId = 'glu-yt-player-' + seq;
+        var title = stripTags(video.title || video.name || MENU_TITLE) || MENU_TITLE;
+
+        var overlay = document.createElement('div');
+        overlay.className = 'glu-yt-overlay';
+
+        var frame = document.createElement('div');
+        frame.className = 'glu-yt-frame';
+
+        var mount = document.createElement('div');
+        mount.id = elId;
+        frame.appendChild(mount);
+        overlay.appendChild(frame);
+
+        var statusEl = document.createElement('div');
+        statusEl.className = 'glu-yt-status';
+        statusEl.textContent = tr('glu_loading', 'Загрузка плеера...');
+        overlay.appendChild(statusEl);
+
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'glu-yt-close';
+        closeBtn.setAttribute('aria-label', tr('glu_close', 'Закрыть'));
+        closeBtn.textContent = '✕';
+        overlay.appendChild(closeBtn);
+
+        var centerBtn = document.createElement('button');
+        centerBtn.type = 'button';
+        centerBtn.className = 'glu-yt-center-btn';
+        centerBtn.setAttribute('aria-label', 'Play / Pause');
+        centerBtn.textContent = '▶';
+        overlay.appendChild(centerBtn);
+
+        var hudEl = document.createElement('div');
+        hudEl.className = 'glu-yt-hud';
+
+        var hudTitle = document.createElement('div');
+        hudTitle.className = 'glu-yt-hud__title';
+        hudTitle.textContent = title;
+        hudEl.appendChild(hudTitle);
+
+        var hudMeta = document.createElement('div');
+        hudMeta.className = 'glu-yt-hud__meta';
+        var metaLeft = document.createElement('span');
+        metaLeft.textContent = '00:00 / 00:00';
+        var metaRight = document.createElement('span');
+        hudMeta.appendChild(metaLeft);
+        hudMeta.appendChild(metaRight);
+        hudEl.appendChild(hudMeta);
+
+        var hudBarHit = document.createElement('div');
+        hudBarHit.className = 'glu-yt-hud__bar-hit';
+        var hudBar = document.createElement('div');
+        hudBar.className = 'glu-yt-hud__bar';
+        var hudBuf = document.createElement('div');
+        hudBuf.className = 'glu-yt-hud__buf';
+        var hudPos = document.createElement('div');
+        hudPos.className = 'glu-yt-hud__pos';
+        hudBar.appendChild(hudBuf);
+        hudBar.appendChild(hudPos);
+        hudBarHit.appendChild(hudBar);
+        hudEl.appendChild(hudBarHit);
+
+        var controlsRow = document.createElement('div');
+        controlsRow.className = 'glu-yt-hud__controls';
+
+        var rewBtn = document.createElement('button');
+        rewBtn.type = 'button';
+        rewBtn.className = 'glu-yt-ctrl-btn glu-yt-ctrl-btn--rew';
+        rewBtn.textContent = tr('glu_rewind_15', '⏪ -15с');
+        controlsRow.appendChild(rewBtn);
+
+        var playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'glu-yt-ctrl-btn glu-yt-ctrl-btn--play';
+        playBtn.textContent = '▶';
+        controlsRow.appendChild(playBtn);
+
+        var fwdBtn = document.createElement('button');
+        fwdBtn.type = 'button';
+        fwdBtn.className = 'glu-yt-ctrl-btn glu-yt-ctrl-btn--fwd';
+        fwdBtn.textContent = tr('glu_forward_15', '+15с ⏩');
+        controlsRow.appendChild(fwdBtn);
+
+        var ccBtn = document.createElement('button');
+        ccBtn.type = 'button';
+        ccBtn.className = 'glu-yt-ctrl-btn glu-yt-ctrl-btn--cc is-active';
+        ccBtn.textContent = 'CC';
+        controlsRow.appendChild(ccBtn);
+
+        var stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.className = 'glu-yt-ctrl-btn glu-yt-ctrl-btn--stop';
+        stopBtn.textContent = '■ ' + tr('glu_stop', 'Стоп');
+        controlsRow.appendChild(stopBtn);
+
+        hudEl.appendChild(controlsRow);
+        overlay.appendChild(hudEl);
+
+        var session = {
+            seq: seq,
+            overlay: overlay,
+            frame: frame,
+            mount: mount,
+            player: null,
+            video: plInfo.playlist[plInfo.index],
+            playlist: plInfo.playlist,
+            index: plInfo.index,
+            lang: lang,
+            ccEnabled: true,
+            hudVisible: true,
+            state: -1,
+            prebufSec: prebufSec,
+            prebufStarted: false,
+            prebufRunning: false,
+            prebufDone: false,
+            prebufTimer: null,
+            hudTimer: null,
+            progressTimer: null,
+            resizeHandler: null,
+            prevController: prevCtrl || 'content',
+            destroyed: false
+        };
+        active_yt_overlay = session;
+
+        function applyCrop() {
+            var iw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 1280;
+            var ih = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 720;
+            var w = iw * 2;
+            var h = (ih + 600) * 2;
+            frame.style.position = 'absolute';
+            frame.style.top = '-300px';
+            frame.style.left = '0';
+            frame.style.width = w + 'px';
+            frame.style.height = h + 'px';
+            frame.style.webkitTransformOrigin = 'left top';
+            frame.style.transformOrigin = 'left top';
+            frame.style.webkitTransform = 'scale(0.5)';
+            frame.style.transform = 'scale(0.5)';
+            frame.style.pointerEvents = 'none';
+            var curMount = document.getElementById(elId);
+            if (curMount) {
+                curMount.style.width = '100%';
+                curMount.style.height = '100%';
+                curMount.style.border = '0';
+                curMount.style.pointerEvents = 'none';
+            }
+            var ifr = frame.querySelector('iframe');
+            if (ifr) {
+                ifr.style.width = '100%';
+                ifr.style.height = '100%';
+                ifr.style.border = '0';
+                ifr.style.pointerEvents = 'none';
+            }
+        }
+
+        function setStatus(text) {
+            if (!statusEl) return;
+            if (!text) {
+                statusEl.className = 'glu-yt-status is-hidden';
+                statusEl.textContent = '';
+            } else {
+                statusEl.className = 'glu-yt-status';
+                statusEl.textContent = text;
+            }
+        }
+
+        function updateBadgeText() {
+            var parts = [];
+            if (session.state === 2 && !session.prebufRunning) {
+                parts.push(tr('glu_paused', 'Пауза'));
+            }
+            if (session.ccEnabled) {
+                parts.push(tr('glu_cc_on', 'CC') + ': ' + String(session.lang || 'en').toUpperCase());
+            } else {
+                parts.push(tr('glu_cc_off', 'CC: off'));
+            }
+            if (session.playlist.length > 1) {
+                parts.push((session.index + 1) + '/' + session.playlist.length);
+            }
+            metaRight.textContent = parts.join('  ·  ');
+        }
+
+        function syncControlsVisibility() {
+            var pausedVisible = (session.state === 2 && !session.prebufRunning);
+            var showChrome = session.hudVisible || pausedVisible;
+            var showCenter = showChrome && !session.prebufRunning;
+            hudEl.className = showChrome ? 'glu-yt-hud' : 'glu-yt-hud is-hidden';
+            closeBtn.className = showChrome ? 'glu-yt-close' : 'glu-yt-close is-hidden';
+            centerBtn.className = showCenter ? 'glu-yt-center-btn' : 'glu-yt-center-btn is-hidden';
+        }
+
+        function updateControlsState() {
+            var icon = session.state === 1 ? '❚❚' : '▶';
+            centerBtn.textContent = icon;
+            playBtn.textContent = icon;
+            ccBtn.className = 'glu-yt-ctrl-btn glu-yt-ctrl-btn--cc' + (session.ccEnabled ? ' is-active' : '');
+            syncControlsVisibility();
+        }
+
+        function updateHud() {
+            if (session.destroyed) return;
+            var cur = safeCallPlayerNum(session.player, 'getCurrentTime');
+            var dur = safeCallPlayerNum(session.player, 'getDuration');
+            var frac = safeCallPlayerNum(session.player, 'getVideoLoadedFraction');
+            if (frac < 0) frac = 0;
+            if (frac > 1) frac = 1;
+            metaLeft.textContent = formatTime(cur) + ' / ' + formatTime(dur);
+            hudBuf.style.width = (frac * 100).toFixed(2) + '%';
+            var pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+            hudPos.style.width = pct.toFixed(2) + '%';
+            updateBadgeText();
+            updateControlsState();
+        }
+
+        function clearHudTimer() {
+            if (session.hudTimer) {
+                clearTimeout(session.hudTimer);
+                session.hudTimer = null;
+            }
+        }
+
+        function scheduleHudHide() {
+            clearHudTimer();
+            if (session.state !== 1 || session.prebufRunning) return;
+            session.hudTimer = setTimeout(function () {
+                if (session.destroyed) return;
+                if (session.state === 1 && !session.prebufRunning) {
+                    session.hudVisible = false;
+                    syncControlsVisibility();
+                }
+            }, 4000);
+        }
+
+        function showHud(autoHide) {
+            session.hudVisible = true;
+            updateHud();
+            if (autoHide) scheduleHudHide();
+            else clearHudTimer();
+        }
+
+        function hideHud() {
+            clearHudTimer();
+            session.hudVisible = false;
+            syncControlsVisibility();
+        }
+
+        function startPrebuf() {
+            if (session.destroyed || session.prebufStarted || session.prebufDone || session.prebufSec <= 0) return;
+            session.prebufStarted = true;
+            session.prebufRunning = true;
+            syncControlsVisibility();
+            try {
+                if (session.player && typeof session.player.pauseVideo === 'function') {
+                    session.player.pauseVideo();
+                }
+            } catch (e) {}
+
+            var startTs = Date.now();
+            setStatus(tr('glu_buffering', 'Буферизация...') + ' 0.0 / ' + session.prebufSec + ' ' + tr('glu_sec', 'сек'));
+
+            session.prebufTimer = setInterval(function () {
+                if (session.destroyed) {
+                    clearInterval(session.prebufTimer);
+                    session.prebufTimer = null;
+                    return;
+                }
+                var dur = safeCallPlayerNum(session.player, 'getDuration');
+                var cur = safeCallPlayerNum(session.player, 'getCurrentTime');
+                var frac = safeCallPlayerNum(session.player, 'getVideoLoadedFraction');
+                var ahead = Math.max(0, (frac * dur) - cur);
+                var elapsed = Date.now() - startTs;
+                var shown = Math.min(session.prebufSec, ahead);
+                setStatus(tr('glu_buffering', 'Буферизация...') + ' ' + shown.toFixed(1) + ' / ' + session.prebufSec + ' ' + tr('glu_sec', 'сек'));
+
+                if (ahead >= session.prebufSec || elapsed >= 6000 || (dur === 0 && elapsed >= 1000)) {
+                    clearInterval(session.prebufTimer);
+                    session.prebufTimer = null;
+                    session.prebufRunning = false;
+                    session.prebufDone = true;
+                    setStatus('');
+                    try {
+                        if (session.player && typeof session.player.playVideo === 'function') {
+                            session.player.playVideo();
+                        }
+                    } catch (ep) {}
+                    showHud(true);
+                }
+            }, 250);
+        }
+
+        function fallbackToNative(reasonText) {
+            if (session.destroyed) return;
+            var fv = session.video;
+            var fl = session.playlist;
+            closeCleanYtOverlay(false);
+            play_lock_until = 0;
+            if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                Lampa.Noty.show(reasonText || tr('glu_yt_fallback', 'Оверлей YouTube недоступен — системный плеер'));
+            }
+            playYoutubeNative(fv, fl);
+        }
+
+        function togglePlayPause() {
+            if (!session.player || session.destroyed) return;
+            if (session.prebufRunning) return;
+            if (session.state === 1) {
+                try { session.player.pauseVideo(); } catch (e) {}
+                showHud(false);
+            } else {
+                try { session.player.playVideo(); } catch (e2) {}
+                showHud(true);
+            }
+        }
+
+        function seekDelta(delta) {
+            if (!session.player || session.destroyed) return;
+            var dur = safeCallPlayerNum(session.player, 'getDuration');
+            var cur = safeCallPlayerNum(session.player, 'getCurrentTime');
+            var next = cur + delta;
+            if (next < 0) next = 0;
+            if (dur > 0 && next > dur) next = dur;
+            try {
+                if (typeof session.player.seekTo === 'function') {
+                    session.player.seekTo(next, true);
+                }
+            } catch (e) {}
+            showHud(true);
+        }
+
+        function registerController() {
+            if (!window.Lampa || !Lampa.Controller) return;
+            try {
+                Lampa.Controller.add('glutv_player', {
+                    toggle: function () {},
+                    enter: function () { togglePlayPause(); },
+                    left: function () { seekDelta(-15); },
+                    right: function () { seekDelta(15); },
+                    up: function () {
+                        if (session.hudVisible) hideHud();
+                        else showHud(session.state === 1);
+                    },
+                    down: function () {
+                        session.ccEnabled = !session.ccEnabled;
+                        applyCaptions(session.player, session.lang, session.ccEnabled);
+                        showHud(true);
+                    },
+                    back: function () { closeCleanYtOverlay(true); },
+                    stop: function () { closeCleanYtOverlay(true); },
+                    play: function () {
+                        if (session.player && !session.prebufRunning) {
+                            try { session.player.playVideo(); } catch (e) {}
+                            showHud(true);
+                        }
+                    },
+                    pause: function () {
+                        if (session.player && !session.prebufRunning) {
+                            try { session.player.pauseVideo(); } catch (e) {}
+                            showHud(false);
+                        }
+                    },
+                    playpause: function () { togglePlayPause(); }
+                });
+                Lampa.Controller.toggle('glutv_player');
+            } catch (e) {}
+        }
+
+        bindTap(closeBtn, function () {
+            closeCleanYtOverlay(true);
+        });
+        bindTap(centerBtn, function () {
+            togglePlayPause();
+        });
+        bindTap(rewBtn, function () {
+            seekDelta(-15);
+        });
+        bindTap(playBtn, function () {
+            togglePlayPause();
+        });
+        bindTap(fwdBtn, function () {
+            seekDelta(15);
+        });
+        bindTap(ccBtn, function () {
+            session.ccEnabled = !session.ccEnabled;
+            applyCaptions(session.player, session.lang, session.ccEnabled);
+            showHud(true);
+        });
+        bindTap(stopBtn, function () {
+            closeCleanYtOverlay(true);
+        });
+        bindTap(hudBarHit, function (e) {
+            if (!session.player || session.destroyed) return;
+            var dur = safeCallPlayerNum(session.player, 'getDuration');
+            if (!(dur > 0)) return;
+            var rect = null;
+            try {
+                if (typeof hudBarHit.getBoundingClientRect === 'function') {
+                    rect = hudBarHit.getBoundingClientRect();
+                }
+            } catch (er) {}
+            if (!rect || !(rect.width > 0)) return;
+            var clientX = 0;
+            if (e && e.changedTouches && e.changedTouches[0] && typeof e.changedTouches[0].clientX === 'number') {
+                clientX = e.changedTouches[0].clientX;
+            } else if (e && typeof e.clientX === 'number') {
+                clientX = e.clientX;
+            }
+            var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            try {
+                if (typeof session.player.seekTo === 'function') {
+                    session.player.seekTo(ratio * dur, true);
+                }
+            } catch (es) {}
+            showHud(true);
+        });
+
+        var lastOverlayTouchTs = 0;
+        function handleBackdropTap(e) {
+            if (session.destroyed) return;
+            if (e && e.target && e.target !== overlay) return;
+            if (!session.hudVisible) {
+                showHud(session.state === 1);
+            } else {
+                togglePlayPause();
+            }
+        }
+        addActiveListener(overlay, 'touchend', function (e) {
+            if (e && e.target && e.target !== overlay) return;
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            lastOverlayTouchTs = Date.now();
+            handleBackdropTap(e);
+        });
+        addActiveListener(overlay, 'click', function (e) {
+            if (e && e.target && e.target !== overlay) return;
+            if (Date.now() - lastOverlayTouchTs < 450) return;
+            handleBackdropTap(e);
+        });
+
+        applyCrop();
+        session.resizeHandler = function () {
+            if (!session.destroyed) applyCrop();
+        };
+        window.addEventListener('resize', session.resizeHandler);
+
+        document.body.appendChild(overlay);
+        registerController();
+        updateBadgeText();
+        updateControlsState();
+
+        session.progressTimer = setInterval(function () {
+            if (!session.destroyed && session.player) updateHud();
+        }, 500);
+
+        loadYouTubeIframeApi(function (err) {
+            if (session.destroyed) return;
+            if (err || !window.YT || typeof window.YT.Player !== 'function') {
+                fallbackToNative(tr('glu_yt_fallback', 'Оверлей YouTube недоступен — системный плеер'));
+                return;
+            }
+
+            var vars = {
+                autoplay: 1,
+                controls: 0,
+                hl: lang,
+                cc_lang_pref: lang,
+                cc_load_policy: 1,
+                rel: 0,
+                modestbranding: 1,
+                playsinline: 1,
+                enablejsapi: 1
+            };
+            try {
+                var proto = window.location && window.location.protocol;
+                var orig = window.location && window.location.origin;
+                if ((proto === 'http:' || proto === 'https:') && orig && orig !== 'null') {
+                    vars.origin = orig;
+                }
+            } catch (eo) {}
+
+            try {
+                session.player = new window.YT.Player(elId, {
+                    videoId: String(video.ytId),
+                    width: '100%',
+                    height: '100%',
+                    playerVars: vars,
+                    events: {
+                        onReady: function () {
+                            if (session.destroyed) return;
+                            applyCrop();
+                            if (session.ccEnabled) applyCaptions(session.player, lang, true);
+                            updateHud();
+                            showHud(true);
+                            if (session.prebufSec > 0) {
+                                try { session.player.playVideo(); } catch (ep) {}
+                            } else {
+                                setStatus('');
+                                try { session.player.playVideo(); } catch (ep2) {}
+                            }
+                        },
+                        onApiChange: function () {
+                            if (session.destroyed) return;
+                            if (session.ccEnabled) applyCaptions(session.player, lang, true);
+                        },
+                        onStateChange: function (ev) {
+                            if (session.destroyed) return;
+                            var st = (ev && typeof ev.data === 'number') ? ev.data : -1;
+                            session.state = st;
+                            if (st === 1) {
+                                if (session.prebufSec > 0 && !session.prebufStarted && !session.prebufDone) {
+                                    startPrebuf();
+                                    return;
+                                }
+                                if (!session.prebufRunning) {
+                                    setStatus('');
+                                    scheduleHudHide();
+                                }
+                            } else if (st === 2) {
+                                if (!session.prebufRunning) showHud(false);
+                            } else if (st === 0) {
+                                if (session.index >= 0 && session.index + 1 < session.playlist.length) {
+                                    openCleanYtPlayer(session.playlist[session.index + 1], session.playlist);
+                                } else {
+                                    closeCleanYtOverlay(true);
+                                }
+                                return;
+                            }
+                            updateHud();
+                        },
+                        onError: function (ev) {
+                            if (session.destroyed) return;
+                            var code = (ev && typeof ev.data !== 'undefined') ? ev.data : '';
+                            if ((code === 101 || code === 150) && isTvOrAndroid() && window.Android && typeof Android.openYoutube === 'function') {
+                                var yid = session.video && session.video.ytId;
+                                closeCleanYtOverlay(true);
+                                if (yid) {
+                                    try { Android.openYoutube(yid); return; } catch (ea) {}
+                                }
+                            }
+                            fallbackToNative(tr('glu_yt_fallback', 'Оверлей YouTube недоступен — системный плеер') + (code !== '' ? ' (' + code + ')' : ''));
+                        }
+                    }
+                });
+            } catch (ec) {
+                fallbackToNative(tr('glu_yt_fallback', 'Оверлей YouTube недоступен — системный плеер'));
+            }
+        });
+    }
+
     function openWatchPage(video, langOverride) {
         if (!video || !video.ytId || !window.Lampa || !Lampa.Activity || !Lampa.Activity.push) return;
         saveRecentCard(video);
@@ -971,8 +1887,196 @@
         });
     }
 
-    // Как в vkvideo.js: playDirect -> Lampa.Player.play (использует внешний плеер из Настройки -> Плеер)
-    function playDirect(video, langOverride) {
+    function probeYtDlpHealth(server, callback) {
+        var url = server + '/health';
+        var done = false;
+        function finish(ok) {
+            if (done) return;
+            done = true;
+            callback(!!ok);
+        }
+        var timer = setTimeout(function () { finish(false); }, 2500);
+        if (isTvOrAndroid() && window.Lampa && Lampa.Reguest) {
+            try {
+                var net = new Lampa.Reguest();
+                net.timeout(2500);
+                net.native(url, function () {
+                    clearTimeout(timer);
+                    finish(true);
+                }, function () {
+                    clearTimeout(timer);
+                    finish(false);
+                }, false, { dataType: 'text' });
+                return;
+            } catch (e) {}
+        }
+        var xhr;
+        try { xhr = new XMLHttpRequest(); } catch (e2) { clearTimeout(timer); return finish(false); }
+        try {
+            xhr.open('GET', url, true);
+            xhr.timeout = 2500;
+        } catch (e3) { clearTimeout(timer); return finish(false); }
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            clearTimeout(timer);
+            finish(xhr.status >= 200 && xhr.status < 300);
+        };
+        xhr.onerror = function () { clearTimeout(timer); finish(false); };
+        xhr.ontimeout = function () { clearTimeout(timer); finish(false); };
+        try { xhr.send(null); } catch (e4) { clearTimeout(timer); finish(false); }
+    }
+
+    function playViaYtDlpServer(video, server, lang, list) {
+        if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
+        var srv = safeHttpUrl(server).replace(/\/+$/, '');
+        if (!srv) return playDirect(video, lang, list);
+        if (Date.now() < play_lock_until) return;
+        play_lock_until = Date.now() + 4000;
+        saveRecentCard(video);
+
+        var useLang = lang || getLampaLang();
+        var id = String(video.ytId);
+        var title = stripTags(video.title || video.name || MENU_TITLE) || MENU_TITLE;
+        var subCode = String(useLang || 'en').toLowerCase().substring(0, 2);
+        var playUrl = srv + '/play?id=' + encodeURIComponent(id) +
+            '&max_h=1080&lang=' + encodeURIComponent(useLang);
+        var subsList = [{
+            index: 0,
+            label: subCode.toUpperCase() + ' (YT-DLP)',
+            lang: subCode,
+            url: srv + '/subtitles?id=' + encodeURIComponent(id) + '&lang=' + encodeURIComponent(subCode)
+        }];
+        if (subCode !== 'en') {
+            subsList.push({
+                index: 1,
+                label: 'EN (YT-DLP)',
+                lang: 'en',
+                url: srv + '/subtitles?id=' + encodeURIComponent(id) + '&lang=en'
+            });
+        }
+
+        function launch() {
+            var playItem = {
+                title: title,
+                url: playUrl,
+                subtitles: subsList,
+                timeline: { hash: 'glutv_' + id, title: title }
+            };
+            try {
+                if (window.Lampa && Lampa.Player && typeof Lampa.Player.play === 'function') {
+                    if (Lampa.Player.listener && typeof Lampa.Player.listener.follow === 'function') {
+                        var onReadySubs = function () {
+                            try { Lampa.Player.listener.remove('ready', onReadySubs); } catch (er) {}
+                            setTimeout(function () {
+                                try {
+                                    if (Lampa.Player && typeof Lampa.Player.subtitles === 'function') {
+                                        Lampa.Player.subtitles(subsList);
+                                    }
+                                } catch (es) {}
+                            }, 120);
+                        };
+                        try { Lampa.Player.listener.follow('ready', onReadySubs); } catch (ef) {}
+                    }
+                    Lampa.Player.play(playItem);
+                    return;
+                }
+                throw new Error('Lampa.Player.play unavailable');
+            } catch (ep) {
+                play_lock_until = 0;
+                playDirect(video, useLang, list);
+            }
+        }
+
+        if (isTvOrAndroid()) {
+            probeYtDlpHealth(srv, function (healthy) {
+                if (!healthy) {
+                    play_lock_until = 0;
+                    if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                        Lampa.Noty.show(tr('glu_ytdlp_offline', 'Сервер yt-dlp недоступен — пробуем резервный запуск'));
+                    }
+                    playDirect(video, useLang, list);
+                    return;
+                }
+                launch();
+            });
+        } else {
+            launch();
+        }
+    }
+
+    function buildYoutubePlayItem(v) {
+        if (!v || !v.ytId || !YT_ID_RE.test(v.ytId)) return null;
+        var id = String(v.ytId);
+        var rawTitle = v.title || v.name || MENU_TITLE;
+        var title = stripTags(rawTitle) || MENU_TITLE;
+        return {
+            title: title,
+            subtitle: 'Glu.tv · YouTube',
+            id: id,
+            youtube: true,
+            url: 'https://www.youtube.com/watch?v=' + id,
+            thumbnail: 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg',
+            timeline: { hash: 'glutv_' + id, title: title }
+        };
+    }
+
+    function playYoutubeNative(video, list) {
+        if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
+        if (Date.now() < play_lock_until) return;
+        play_lock_until = Date.now() + 2000;
+        saveRecentCard(video);
+
+        var chosen = buildYoutubePlayItem(video);
+        if (!chosen) {
+            play_lock_until = 0;
+            return;
+        }
+
+        var playlist = [];
+        var seen = {};
+        var hasChosen = false;
+        var src = (list && list.length) ? list : [video];
+        for (var i = 0; i < src.length && playlist.length < 50; i++) {
+            var item = buildYoutubePlayItem(src[i]);
+            if (!item || seen[item.id]) continue;
+            seen[item.id] = true;
+            if (item.id === chosen.id) hasChosen = true;
+            playlist.push(item);
+        }
+        if (!hasChosen) {
+            if (playlist.length >= 50) playlist.pop();
+            var chosenClone = buildYoutubePlayItem(video);
+            if (chosenClone) playlist.unshift(chosenClone);
+        }
+        chosen.playlist = playlist;
+
+        try {
+            if (window.Lampa && Lampa.Player && typeof Lampa.Player.play === 'function') {
+                Lampa.Player.play(chosen);
+                if (typeof Lampa.Player.playlist === 'function') {
+                    Lampa.Player.playlist(playlist);
+                }
+                return;
+            }
+            throw new Error('Lampa.Player.play unavailable');
+        } catch (e) {
+            play_lock_until = 0;
+            try {
+                if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
+                    Lampa.Noty.show('YouTube player: ' + (e && e.message ? e.message : 'fallback'));
+                }
+            } catch (en) {}
+            var activeComp = '';
+            try {
+                if (window.Lampa && Lampa.Activity && Lampa.Activity.active) {
+                    activeComp = (Lampa.Activity.active() || {}).component || '';
+                }
+            } catch (ea) {}
+            if (activeComp !== 'glutv_watch') openWatchPage(video);
+        }
+    }
+
+    function playDirect(video, langOverride, list) {
         if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
         if (Date.now() < play_lock_until) return;
         play_lock_until = Date.now() + 4000;
@@ -994,29 +2098,24 @@
             if (res && res.reason && window.Lampa && Lampa.Noty && Lampa.Noty.show) {
                 Lampa.Noty.show('YouTube: ' + res.reason);
             }
-            var activeComp = '';
-            try {
-                if (window.Lampa && Lampa.Activity && Lampa.Activity.active) {
-                    activeComp = (Lampa.Activity.active() || {}).component || '';
-                }
-            } catch (e) {}
-            if (activeComp !== 'glutv_watch') openWatchPage(video, langOverride);
+            if (tryAndroidOpenYoutube(video.ytId)) return;
+            openCleanYtPlayer(video, list);
         });
     }
 
-    function openVideo(video) {
+    function openVideo(video, list) {
         if (!video || !video.ytId) return;
-        var mode = 'direct';
-        try {
-            if (window.Lampa && Lampa.Storage && Lampa.Storage.get) {
-                mode = Lampa.Storage.get('glutv_player_mode', 'direct') || 'direct';
-            }
-        } catch (e) {}
-        if (mode === 'watch') {
-            openWatchPage(video);
-        } else {
-            playDirect(video);
+        var gp = getGlobalPlayerSetting();
+        if (isInnerPlayerSetting(gp)) {
+            openCleanYtPlayer(video, list);
+            return;
         }
+        var server = getYtDlpServer();
+        if (server) {
+            playViaYtDlpServer(video, server, getLampaLang(), list);
+            return;
+        }
+        playDirect(video, null, list);
     }
 
     function openMore(more, title) {
@@ -1106,7 +2205,7 @@
         }
     };
 
-    function setupCard(card, video) {
+    function setupCard(card, video, list) {
         if (video.is_search) {
             card.use({
                 onCreate: function () {
@@ -1124,7 +2223,7 @@
         }
         card.use(CardView);
         card.use({
-            onEnter: function () { openVideo(video); },
+            onEnter: function () { openVideo(video, list && list.length ? list : [video]); },
             onFocus: function () {
                 if (video.background && window.Lampa && Lampa.Background) {
                     Lampa.Background.change(video.background);
@@ -1133,12 +2232,24 @@
         });
     }
 
-    function setupLine(line) {
+    function makeCardSetup(getList) {
+        return function (card, video) {
+            var list = null;
+            try { list = typeof getList === 'function' ? getList() : getList; } catch (e) {}
+            setupCard(card, video, list);
+        };
+    }
+
+    function setupLine(line, lineData) {
         line.use({
             onMore: function (data) {
                 if (data && data.more) openMore(data.more, data.title);
             },
-            onInstance: setupCard
+            onInstance: makeCardSetup(function () {
+                if (lineData && lineData.results && lineData.results.length) return lineData.results;
+                if (line && line.data && line.data.results && line.data.results.length) return line.data.results;
+                return null;
+            })
         });
     }
 
@@ -1215,7 +2326,7 @@
     }
 
     // Движок скролла 1-в-1 из vkvideo.js + антифрод мини-пауза 500-650 мс
-    function bindCategoryScroll(comp, loadFn, state) {
+    function bindCategoryScroll(comp, loadFn, state, getList) {
         var pendingNext = null;
         function flushLoaded(instance) {
             if (!instance) return;
@@ -1271,7 +2382,7 @@
                     state.hasMore = false; state.loading = false; syncPageHeader(self); if (reject) reject();
                 });
             },
-            onInstance: setupCard
+            onInstance: makeCardSetup(getList)
         });
     }
 
@@ -1322,21 +2433,24 @@
             }, pause);
         }
 
-        bindCategoryScroll(comp, loadChunk, state);
+        var secGetList = function () { return allCards; };
+        bindCategoryScroll(comp, loadChunk, state, secGetList);
         return comp;
     }
 
     function SearchPage(object) {
         var comp = Lampa.Maker.make('Category', object);
+        var lastCards = [];
         comp.use({
             onCreate: function () {
                 var self = this;
                 gluSearchLocal(object.query, function (err, cards) {
-                    if (!err && cards && cards.length) self.build({ results: cards, total_pages: 1 });
+                    lastCards = cards || [];
+                    if (!err && lastCards.length) self.build({ results: lastCards, total_pages: 1 });
                     else self.empty();
                 });
             },
-            onInstance: setupCard
+            onInstance: makeCardSetup(function () { return lastCards; })
         });
         return comp;
     }
@@ -1363,15 +2477,6 @@
         backBtn.textContent = tr('glu_back', 'Назад');
         backBtn.addEventListener('click', function () { Lampa.Activity.backward(); });
         bar.appendChild(backBtn);
-
-        var extBtn = document.createElement('div');
-        extBtn.className = 'glu-watch__btn selector';
-        extBtn.textContent = tr('glu_ext_player', 'Открыть в плеере Lampa (внешний)');
-        extBtn.addEventListener('click', function () {
-            play_lock_until = 0;
-            playDirect({ ytId: self.object.ytId, title: (self.object.video && self.object.video.title) || self.object.title || MENU_TITLE }, self.curLang);
-        });
-        bar.appendChild(extBtn);
 
         var audioBtn = document.createElement('div');
         audioBtn.className = 'glu-watch__btn selector';
@@ -1419,8 +2524,12 @@
                         self.curLang = item.track.code || 'ru';
                         updateAudioLabel();
                         play_lock_until = 0;
-                        if (getHlsApiBase() || getGatewayApiBase()) {
-                            playDirect({ ytId: self.object.ytId, title: (self.object.video && self.object.video.title) || self.object.title || MENU_TITLE }, self.curLang);
+                        var srv = getYtDlpServer();
+                        var vidObj = { ytId: self.object.ytId, title: (self.object.video && self.object.video.title) || self.object.title || MENU_TITLE };
+                        if (!isInnerPlayerSetting(getGlobalPlayerSetting()) && srv) {
+                            playViaYtDlpServer(vidObj, srv, self.curLang, [vidObj]);
+                        } else if (getHlsApiBase() || getGatewayApiBase()) {
+                            playDirect(vidObj, self.curLang, [vidObj]);
                         } else if (window.Lampa && Lampa.Noty && Lampa.Noty.show) {
                             Lampa.Noty.show(tr('glu_audio_inplayer', 'Переключите в ⚙ → Звуковая дорожка внутри плеера'));
                         }
@@ -1506,6 +2615,7 @@
         if (!window.Lampa || !Lampa.Search || !Lampa.Search.addSource) return;
         var title = tr('glu_title', MENU_TITLE);
         var reqSeq = 0;
+        var lastResults = [];
 
         Lampa.Search.addSource({
             title: title,
@@ -1521,7 +2631,8 @@
                 if (!q) return oncomplite([]);
                 gluSearchLocal(q, function (err, cards) {
                     if (id !== reqSeq) return;
-                    if (err || !cards || !cards.length) return oncomplite([]);
+                    if (err || !cards || !cards.length) { lastResults = []; return oncomplite([]); }
+                    lastResults = cards;
                     oncomplite([{ title: title, results: cards, total: cards.length, total_pages: 1 }]);
                 });
             },
@@ -1530,7 +2641,7 @@
             onBack: function () {},
             onSelect: function (params, close) {
                 if (close) close();
-                if (params && params.element) openVideo(params.element);
+                if (params && params.element) openVideo(params.element, lastResults && lastResults.length ? lastResults : [params.element]);
             }
         });
     }
@@ -1557,17 +2668,31 @@
         Lampa.SettingsApi.addParam({
             component: 'glutv',
             param: {
-                name: 'glutv_player_mode',
+                name: 'glutv_prebuf',
                 type: 'select',
                 values: {
-                    direct: tr('glu_mode_direct', 'Плеер Lampa (внешний / встроенный)'),
-                    watch: tr('glu_mode_watch', 'Страница просмотра (iframe)')
+                    '0': tr('glu_prebuf_0', 'Выкл (0 сек)'),
+                    '5': tr('glu_prebuf_5', '5 сек'),
+                    '8': tr('glu_prebuf_8', '8 сек')
                 },
-                default: 'direct'
+                default: '5'
             },
             field: {
-                name: tr('glu_mode_name', 'Плеер для Glu.tv AI'),
-                description: tr('glu_mode_descr', 'Прямой поток (если доступен) или встроенная страница просмотра')
+                name: tr('glu_prebuf_name', 'Предбуферизация старта'),
+                description: tr('glu_prebuf_descr', 'Сколько секунд накопить перед стартом воспроизведения во встроенном оверлее YouTube')
+            }
+        });
+        Lampa.SettingsApi.addParam({
+            component: 'glutv',
+            param: {
+                name: 'glutv_ytdlp_server',
+                type: 'input',
+                values: '',
+                default: ''
+            },
+            field: {
+                name: tr('glu_ytdlp_name', 'Сервер yt-dlp (для внешнего плеера)'),
+                description: tr('glu_ytdlp_descr', 'Опционально: URL (например http://192.168.1.128:8765), используется только если в Настройки → Плеер выбран внешний плеер')
             }
         });
         if (!isTvOrAndroid()) {
@@ -1610,6 +2735,14 @@
     window.__glutv_adapter = {
         version: PLUGIN_VERSION,
         svc: SVC_NAME,
+        getGlobalPlayerSetting: getGlobalPlayerSetting,
+        isInnerPlayerSetting: isInnerPlayerSetting,
+        getYtDlpServer: getYtDlpServer,
+        getSettingPrebuf: getSettingPrebuf,
+        buildYoutubePlayItem: buildYoutubePlayItem,
+        playYoutubeNative: playYoutubeNative,
+        openCleanYtPlayer: openCleanYtPlayer,
+        openVideo: openVideo,
         getLampaLang: getLampaLang,
         getTargetAudioLangs: getTargetAudioLangs,
         extractVideoId: extractVideoId,
