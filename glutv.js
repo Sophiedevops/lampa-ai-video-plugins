@@ -183,7 +183,7 @@
         glu_prebuf_5: { ru: '5 сек', uk: '5 сек', be: '5 сек', en: '5s' },
         glu_prebuf_8: { ru: '8 сек', uk: '8 сек', be: '8 сек', en: '8s' },
         glu_ytdlp_name: { ru: 'Сервер yt-dlp (для внешнего плеера)', uk: 'Сервер yt-dlp (для зовнішнього плеєра)', be: 'Сервер yt-dlp (для знешняга плэера)', en: 'yt-dlp Server (for External Player)' },
-        glu_ytdlp_descr: { ru: 'Опционально: URL (например http://192.168.1.128:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.128:8765), використовується лише якщо у Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.128:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.128:8765), used only when an external player is set in Settings → Player' },
+        glu_ytdlp_descr: { ru: 'Опционально: URL (например http://192.168.1.x:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.x:8765), використовується лише якщо у Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.x:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.x:8765), used only when an external player is set in Settings → Player' },
         glu_proxy_name: { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', be: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)' },
         glu_proxy_descr: { ru: 'Используется в браузере; на Android TV запросы идут напрямую', uk: 'Використовується в браузері; на Android TV напряму', be: 'Выкарыстоўваецца ў браўзеры; на Android TV напрамую', en: 'Used on Desktop Web; Android TV connects directly' },
         glu_buffering: { ru: 'Буферизация...', uk: 'Буферизація...', be: 'Буферызацыя...', en: 'Buffering...' },
@@ -295,20 +295,92 @@
         return s;
     }
 
+    function isSafeKey(k) {
+        return typeof k === 'string' && k.length > 0 && k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+    }
+
+    function safeJsonParse(str, fallback) {
+        try {
+            return JSON.parse(str, function (k, v) {
+                if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
+                return v;
+            });
+        } catch (e) {
+            return fallback;
+        }
+    }
+
     function hostFromUrl(url) {
         var m = /^https?:\/\/([^\/?#]+)/i.exec(safeHttpUrl(url));
         if (!m) return '';
         var h = m[1].toLowerCase();
         var at = h.indexOf('@');
         if (at !== -1) h = h.substring(at + 1);
+        if (h.charAt(0) === '[') {
+            var closeBr = h.indexOf(']');
+            return closeBr !== -1 ? h.substring(1, closeBr) : h.substring(1);
+        }
         var colon = h.indexOf(':');
         if (colon !== -1) h = h.substring(0, colon);
         return h;
     }
 
+    function isPrivateOrLocalHost(host) {
+        var h = String(host == null ? '' : host).toLowerCase().replace(/^\s+|\s+$/g, '');
+        if (!h) return true;
+        if (h.charAt(0) === '[' && h.charAt(h.length - 1) === ']') {
+            h = h.substring(1, h.length - 1);
+        }
+        h = h.replace(/\.+$/, '');
+        if (!h) return true;
+        if (h === 'localhost' || h === 'localhost.localdomain') return true;
+        if (h.length > 6 && h.substring(h.length - 6) === '.local') return true;
+        if (h.length > 9 && h.substring(h.length - 9) === '.internal') return true;
+        if (h.length > 10 && h.substring(h.length - 10) === '.localhost') return true;
+        if (h.indexOf(':') !== -1) {
+            if (h === '::1' || h === '::' || h === '0:0:0:0:0:0:0:1' || h === '0:0:0:0:0:0:0:0') return true;
+            if (/^f[cd][0-9a-f]{0,2}:/.test(h)) return true;
+            if (/^fe[89ab][0-9a-f]{0,2}:/.test(h)) return true;
+            if (h.indexOf('::ffff:') === 0) {
+                var mapped = h.substring(7);
+                if (mapped && isPrivateOrLocalHost(mapped)) return true;
+            }
+            return false;
+        }
+        if (/^0x[0-9a-f]+$/.test(h) || /^\d+$/.test(h)) return true;
+        if (/^(?:0x[0-9a-f]+|\d+)(?:\.(?:0x[0-9a-f]+|\d+)){1,3}$/.test(h)) {
+            var parts = h.split('.');
+            var octets = [];
+            var hasObfuscated = parts.length !== 4;
+            for (var i = 0; i < parts.length; i++) {
+                var p = parts[i];
+                var v;
+                if (p.indexOf('0x') === 0) {
+                    hasObfuscated = true;
+                    v = parseInt(p, 16);
+                } else if (p.length > 1 && p.charAt(0) === '0') {
+                    hasObfuscated = true;
+                    v = parseInt(p, 8);
+                } else {
+                    v = parseInt(p, 10);
+                }
+                if (isNaN(v) || v < 0) return true;
+                octets.push(v);
+            }
+            if (hasObfuscated) return true;
+            var o0 = octets[0], o1 = octets[1], o2 = octets[2], o3 = octets[3];
+            if (o0 > 255 || o1 > 255 || o2 > 255 || o3 > 255) return true;
+            if (o0 === 0 || o0 === 10 || o0 === 127) return true;
+            if (o0 === 169 && o1 === 254) return true;
+            if (o0 === 172 && o1 >= 16 && o1 <= 31) return true;
+            if (o0 === 192 && o1 === 168) return true;
+        }
+        return false;
+    }
+
     function isAllowedHost(url) {
         var host = hostFromUrl(url);
-        if (!host) return false;
+        if (!host || isPrivateOrLocalHost(host)) return false;
         for (var i = 0; i < ALLOWED_HOSTS.length; i++) {
             var d = ALLOWED_HOSTS[i];
             if (host === d) return true;
@@ -376,6 +448,7 @@
         try { xhr = new XMLHttpRequest(); } catch (e) { return finish(e, null); }
         try {
             xhr.open('GET', url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
             xhr.timeout = TIMEOUT;
         } catch (e2) { return finish(e2, null); }
         xhr.onreadystatechange = function () {
@@ -433,20 +506,18 @@
         var missing = [];
         var i;
         for (i = 0; i < ytIds.length; i++) {
-            if (YT_ID_RE.test(ytIds[i]) && !audio_map[ytIds[i]]) missing.push(ytIds[i]);
+            if (YT_ID_RE.test(ytIds[i]) && isSafeKey(ytIds[i]) && !Object.prototype.hasOwnProperty.call(audio_map, ytIds[i])) missing.push(ytIds[i]);
         }
         if (!missing.length) return callback();
         var batch = missing.slice(0, 8);
         xhrGet(audioBase + encodeURIComponent(batch.join(',')), function (err, txt) {
             if (!err && txt) {
-                try {
-                    var j = JSON.parse(txt);
-                    if (j && typeof j === 'object') {
-                        for (var k in j) {
-                            if (Object.prototype.hasOwnProperty.call(j, k)) audio_map[k] = j[k];
-                        }
+                var j = safeJsonParse(txt, null);
+                if (j && typeof j === 'object') {
+                    for (var k in j) {
+                        if (Object.prototype.hasOwnProperty.call(j, k) && isSafeKey(k)) audio_map[k] = j[k];
                     }
-                } catch (e) {}
+                }
             }
             callback();
         });
@@ -498,12 +569,18 @@
             var cards = Array.isArray(fav.card) ? fav.card : [];
             var ownIds = {}, keepIds = {}, i;
             for (i = 0; i < cards.length; i++) {
-                if (cards[i] && cards[i].source === HISTORY_SOURCE) ownIds[String(cards[i].id)] = true;
+                if (cards[i] && cards[i].source === HISTORY_SOURCE) {
+                    var ownId = String(cards[i].id);
+                    if (isSafeKey(ownId)) ownIds[ownId] = true;
+                }
             }
             var otherKeys = ['book', 'like', 'wath'];
             for (var k = 0; k < otherKeys.length; k++) {
                 var arr = Array.isArray(fav[otherKeys[k]]) ? fav[otherKeys[k]] : [];
-                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+                for (i = 0; i < arr.length; i++) {
+                    var keepId = String(arr[i]);
+                    if (isSafeKey(keepId)) keepIds[keepId] = true;
+                }
             }
             var changed = false;
             var histKeys = ['history', 'viewed', 'continued'];
@@ -561,7 +638,7 @@
         while ((m = re.exec(html)) !== null) {
             var ytId = m[1];
             var slug = m[2];
-            if (seen[ytId]) continue;
+            if (!isSafeKey(ytId) || Object.prototype.hasOwnProperty.call(seen, ytId)) continue;
             seen[ytId] = true;
             var title = stripTags(m[3]) || slug.replace(/-/g, ' ');
             var poster = safeHttpUrl('https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg');
@@ -583,7 +660,7 @@
     }
 
     function cardAudioRank(card, targets) {
-        var tracks = audio_map[card.ytId] || null;
+        var tracks = (isSafeKey(card.ytId) && Object.prototype.hasOwnProperty.call(audio_map, card.ytId)) ? audio_map[card.ytId] : null;
         if (tracks && tracks.length) {
             for (var i = 0; i < targets.length; i++) {
                 for (var j = 0; j < tracks.length; j++) {
@@ -600,7 +677,7 @@
         var targets = getTargetAudioLangs();
         for (var i = 0; i < cards.length; i++) {
             var c = cards[i];
-            var tracks = audio_map[c.ytId] || null;
+            var tracks = (isSafeKey(c.ytId) && Object.prototype.hasOwnProperty.call(audio_map, c.ytId)) ? audio_map[c.ytId] : null;
             var g = String(c.genre || '').toLowerCase();
             var matched = '';
             if (tracks && tracks.length && targets.length) {
@@ -637,14 +714,14 @@
     }
 
     function gluLoadGenre(slug, callback) {
-        if (genre_cache[slug] && genre_cache[slug].length) {
+        if (isSafeKey(slug) && Object.prototype.hasOwnProperty.call(genre_cache, slug) && genre_cache[slug] && genre_cache[slug].length) {
             return callback(null, gluSortCards(genre_cache[slug].slice()));
         }
         var url = 'https://glu.tv/' + encodeURIComponent(slug) + '/';
         gluFetchHtml(url, function (err, html) {
             if (err || !html) return callback(err || new Error('empty html'), []);
             var cards = gluParseGenreHtml(html, slug);
-            genre_cache[slug] = cards;
+            if (isSafeKey(slug)) genre_cache[slug] = cards;
 
             var targets = getTargetAudioLangs();
             if (targets.length && cards.length) {
@@ -732,7 +809,7 @@
             var t = f.audioTrack;
             var id = (t && t.id) ? String(t.id) : 'orig';
             var code = id.toLowerCase().slice(0, 2);
-            if (seen[id]) continue;
+            if (!isSafeKey(id) || Object.prototype.hasOwnProperty.call(seen, id)) continue;
             seen[id] = true;
             out.push({
                 id: id,
@@ -766,8 +843,9 @@
                 var net = new Lampa.Reguest();
                 net.timeout(CASCADE_TIMEOUT);
                 net.native(apiUrl, function (raw) {
-                    try { callback(null, typeof raw === 'object' ? raw : JSON.parse(String(raw))); }
-                    catch (e) { callback(e, null); }
+                    var parsed = (raw && typeof raw === 'object') ? raw : safeJsonParse(String(raw == null ? '' : raw), null);
+                    if (parsed && typeof parsed === 'object') callback(null, parsed);
+                    else callback(new Error('invalid json'), null);
                 }, function () { callback(new Error('innertube native fail'), null); }, bodyStr, {
                     headers: nativeHeaders,
                     dataType: 'text'
@@ -783,13 +861,16 @@
         try { xhr = new XMLHttpRequest(); } catch (e3) { return finish(e3, null); }
         try {
             xhr.open('POST', buildProxyUrl(apiUrl), true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
             xhr.timeout = CASCADE_TIMEOUT;
             xhr.setRequestHeader('Content-Type', 'application/json');
         } catch (e4) { return finish(e4, null); }
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
             if (xhr.status >= 200 && xhr.status < 300) {
-                try { finish(null, JSON.parse(xhr.responseText || '{}')); } catch (ep) { finish(ep, null); }
+                var parsed = safeJsonParse(xhr.responseText || '{}', null);
+                if (parsed && typeof parsed === 'object') finish(null, parsed);
+                else finish(new Error('invalid json'), null);
             } else finish(new Error('HTTP ' + xhr.status), null);
         };
         xhr.onerror = function () { finish(new Error('network'), null); };
@@ -799,18 +880,19 @@
 
     function fetchYtAudioTracks(ytId, prefLang, callback) {
         if (!YT_ID_RE.test(ytId || '')) return callback([]);
-        if (yt_tracks_cache[ytId]) return callback(yt_tracks_cache[ytId]);
+        if (isSafeKey(ytId) && Object.prototype.hasOwnProperty.call(yt_tracks_cache, ytId)) return callback(yt_tracks_cache[ytId]);
         var iosClient = { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', hl: prefLang || getLampaLang() };
         var iosMeta = { ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)', headerId: '5', version: '20.10.4' };
         ytPostInnertube(ytId, iosClient, '', function (err, json) {
             var tracks = (!err && json && json.streamingData) ? extractYtAudioTracks(json.streamingData, prefLang) : [];
-            if (!tracks.length && audio_map[ytId] && audio_map[ytId].length) {
-                for (var i = 0; i < audio_map[ytId].length; i++) {
-                    var c = String(audio_map[ytId][i]).toLowerCase();
+            var cachedAudio = (isSafeKey(ytId) && Object.prototype.hasOwnProperty.call(audio_map, ytId)) ? audio_map[ytId] : null;
+            if (!tracks.length && cachedAudio && cachedAudio.length) {
+                for (var i = 0; i < cachedAudio.length; i++) {
+                    var c = String(cachedAudio[i]).toLowerCase();
                     tracks.push({ id: c, code: c, name: c.toUpperCase(), auto: false });
                 }
             }
-            if (tracks.length) yt_tracks_cache[ytId] = tracks;
+            if (tracks.length && isSafeKey(ytId)) yt_tracks_cache[ytId] = tracks;
             callback(tracks);
         }, iosMeta);
     }
@@ -869,7 +951,7 @@
         for (i = 0; i < audios.length; i++) {
             var a = audios[i];
             var aCode = (a.audioTrack && a.audioTrack.id) ? String(a.audioTrack.id).toLowerCase().slice(0, 2) : 'en';
-            if (seenLang[aCode]) continue;
+            if (!isSafeKey(aCode) || Object.prototype.hasOwnProperty.call(seenLang, aCode)) continue;
             seenLang[aCode] = true;
             var aUrl = buildProxyUrl(a.url);
             xml.push('<AdaptationSet mimeType="audio/mp4" codecs="mp4a.40.2" lang="' + esc(aCode) + '" subsegmentAlignment="true">');
@@ -942,7 +1024,7 @@
                 var sd = (!err && json) ? json.streamingData : null;
                 if (sd) {
                     var tracks = extractYtAudioTracks(sd, lang);
-                    if (tracks.length) yt_tracks_cache[ytId] = tracks;
+                    if (tracks.length && isSafeKey(ytId)) yt_tracks_cache[ytId] = tracks;
                     var hls = safeHttpUrl(sd.hlsManifestUrl || '');
                     if (hls && isAllowedHost(hls)) {
                         return callback({ tier: 'A-HLS', url: hls, tracks: tracks });
@@ -965,11 +1047,9 @@
             var gwUrl = gw + '/streams/' + encodeURIComponent(ytId);
             xhrGet(gwUrl, function (err, txt) {
                 if (!err && txt) {
-                    try {
-                        var j = JSON.parse(txt);
-                        var u = safeHttpUrl(j && (j.hls || j.url || (j.videoStreams && j.videoStreams[0] && j.videoStreams[0].url)));
-                        if (u) return callback({ tier: 'B-Gateway', url: u, tracks: yt_tracks_cache[ytId] || [] });
-                    } catch (e) {}
+                    var j = safeJsonParse(txt, null);
+                    var u = safeHttpUrl(j && (j.hls || j.url || (j.videoStreams && j.videoStreams[0] && j.videoStreams[0].url)));
+                    if (u) return callback({ tier: 'B-Gateway', url: u, tracks: (isSafeKey(ytId) && Object.prototype.hasOwnProperty.call(yt_tracks_cache, ytId)) ? yt_tracks_cache[ytId] : [] });
                 }
                 tryLevelC();
             });
@@ -988,12 +1068,12 @@
                     '480p': buildDirectHlsUrl(ytId, lang, 480),
                     'Auto': buildDirectHlsUrl(ytId, lang, 0)
                 },
-                tracks: yt_tracks_cache[ytId] || []
+                tracks: (isSafeKey(ytId) && Object.prototype.hasOwnProperty.call(yt_tracks_cache, ytId)) ? yt_tracks_cache[ytId] : []
             });
         }
 
         function tryLevelD(reason) {
-            callback({ tier: 'D-Iframe', url: '', reason: reason, tracks: yt_tracks_cache[ytId] || [] });
+            callback({ tier: 'D-Iframe', url: '', reason: reason, tracks: (isSafeKey(ytId) && Object.prototype.hasOwnProperty.call(yt_tracks_cache, ytId)) ? yt_tracks_cache[ytId] : [] });
         }
 
         tryLevelA();
@@ -1174,6 +1254,8 @@
                 var tag = document.createElement('script');
                 tag.src = 'https://www.youtube.com/iframe_api';
                 tag.async = true;
+                try { tag.referrerPolicy = 'no-referrer'; } catch (erp) {}
+                try { tag.setAttribute('referrerpolicy', 'no-referrer'); } catch (erpa) {}
                 var head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
                 head.appendChild(tag);
             } catch (ei) {
@@ -1254,7 +1336,7 @@
             var item = src[i];
             if (!item || !item.ytId || !YT_ID_RE.test(item.ytId)) continue;
             var id = String(item.ytId);
-            if (seen[id]) continue;
+            if (!isSafeKey(id) || Object.prototype.hasOwnProperty.call(seen, id)) continue;
             seen[id] = true;
             if (id === chosenId) chosenIdx = out.length;
             out.push({
@@ -1791,6 +1873,8 @@
                 hl: lang,
                 cc_lang_pref: lang,
                 cc_load_policy: 1,
+                iv_load_policy: 3,
+                disablekb: 1,
                 rel: 0,
                 modestbranding: 1,
                 playsinline: 1,
@@ -1914,6 +1998,7 @@
         try { xhr = new XMLHttpRequest(); } catch (e2) { clearTimeout(timer); return finish(false); }
         try {
             xhr.open('GET', url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
             xhr.timeout = 2500;
         } catch (e3) { clearTimeout(timer); return finish(false); }
         xhr.onreadystatechange = function () {
@@ -2038,7 +2123,7 @@
         var src = (list && list.length) ? list : [video];
         for (var i = 0; i < src.length && playlist.length < 50; i++) {
             var item = buildYoutubePlayItem(src[i]);
-            if (!item || seen[item.id]) continue;
+            if (!item || !isSafeKey(item.id) || Object.prototype.hasOwnProperty.call(seen, item.id)) continue;
             seen[item.id] = true;
             if (item.id === chosen.id) hasChosen = true;
             playlist.push(item);
@@ -2165,11 +2250,11 @@
         var seen = {};
         function collectFromCache() {
             for (var slug in genre_cache) {
-                if (!Object.prototype.hasOwnProperty.call(genre_cache, slug)) continue;
+                if (!Object.prototype.hasOwnProperty.call(genre_cache, slug) || !isSafeKey(slug)) continue;
                 var arr = genre_cache[slug] || [];
                 for (var i = 0; i < arr.length; i++) {
                     var c = arr[i];
-                    if (seen[c.ytId]) continue;
+                    if (!c || !isSafeKey(c.ytId) || Object.prototype.hasOwnProperty.call(seen, c.ytId)) continue;
                     if (c.title.toLowerCase().indexOf(q) !== -1 || c.ytId.toLowerCase() === q) {
                         seen[c.ytId] = true;
                         pool.push(c);
@@ -2692,7 +2777,7 @@
             },
             field: {
                 name: tr('glu_ytdlp_name', 'Сервер yt-dlp (для внешнего плеера)'),
-                description: tr('glu_ytdlp_descr', 'Опционально: URL (например http://192.168.1.128:8765), используется только если в Настройки → Плеер выбран внешний плеер')
+                description: tr('glu_ytdlp_descr', 'Опционально: URL (например http://192.168.1.x:8765), используется только если в Настройки → Плеер выбран внешний плеер')
             }
         });
         if (!isTvOrAndroid()) {
@@ -2753,6 +2838,9 @@
         getRecentList: getRecentList,
         saveRecentCard: saveRecentCard,
         isAllowedHost: isAllowedHost,
+        isPrivateOrLocalHost: isPrivateOrLocalHost,
+        isSafeKey: isSafeKey,
+        safeJsonParse: safeJsonParse,
         safeHttpUrl: safeHttpUrl,
         stripTags: stripTags
     };
