@@ -4,7 +4,7 @@
     if (window.yt_aicinema2_lampa_plugin) return;
     window.yt_aicinema2_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '2.0.2';
+    var PLUGIN_VERSION = '2.0.3';
     var SVC_NAME = 'yt_aicinema2';
     var MENU_TITLE = 'AI Cinema YT 2';
     var HISTORY_SOURCE = 'yt_aicinema2';
@@ -12,7 +12,9 @@
     var RECENT_LIMIT = 20;
     var DYN_WL_KEY = 'yt_aic2_dyn_wl_v1';
     var DYN_WL_LIMIT = 60;
-    var SHELF_CACHE_KEY = 'yt_aic2_shelf_cache_v1';
+    var DYN_BL_KEY = 'yt_aic2_dyn_bl_v1';
+    var DYN_BL_LIMIT = 120;
+    var SHELF_CACHE_KEY = 'yt_aic2_shelf_cache_v2';
     var SHELF_CACHE_LIMIT = 18;
     var SHELF_CACHE_TTL = 6 * 60 * 60 * 1000;
     var META_CACHE_KEY = 'yt_aic2_meta_cache_v1';
@@ -267,8 +269,13 @@
     var VERTICAL_ASPECT_RE = /\b9\s*[:x\/]\s*16\b/i;
     var HIDDEN_FILTER_RE = /\bminimal\b|minimal[\s\-_]?(techno|house|deep|tech|dub)|microhouse|минимал/i;
     var EXCLUDED_TECHNO_RE = /\b(techno|hard\s*techno|acid\s*techno|melodic\s*techno)\b|техно/i;
-    var SLOP_RE = /\btutorials?\b|how\s+to\s+(make|create|use|generate|build|animate|film|direct)|how\s+i\s+made|step[\s\-]+by[\s\-]+step|(?:full|complete|beginner'?s?|ultimate)\s+(?:guide|course|walkthrough)|\bwalkthrough\b|\bmasterclass\b|\bcrash\s+course\b|\bbootcamp\b|\bworkshop\b|\blessons?\b|\bexplained\b|\bbreakdown\b|\bbehind\s+the\s+scenes\b|\bmaking\s+of\b|tips\s+(?:and|&)\s+tricks|prompt(?:s|ing)?\s+(?:guide|tips|tricks|tutorial|engineering)|best\s+ai\s+(?:video\s+)?(?:tools?|generators?|models?)|free\s+ai\s+(?:video\s+)?(?:tool|generator)|ai\s+video\s+generator|\breview\b|\bcomparison\b|\bbenchmark\b|\bworkflow\b|\bcomfyui\b|\bvs\.?\s+(?:runway|sora|kling|pika|luma|veo|hailuo|vidu|seedance|midjourney|gen[\s\-]?[234])\b|\b(cvpr|iccv|eccv|neurips|iclr|icml|aaai|arxiv|conference|symposium|colloquium|keynote|lectures?|seminars?|webinars?|podcasts?|interviews?|panel\s+discussion|\bpanel\b|\bwas\s+a\s+disaster\b|fireside\s+chat|q\s*&\s*a|livestream|live\s+stream|paper\s+(?:review|explained|summary|presentation)|research\s+(?:paper|talk|presentation)|technical\s+paper|two\s+minute\s+papers)\b|\bsiggraph\b.{0,30}\b(?:talk|paper|course|panel|technical|presentation|lecture)\b|\breaction\b|\bprank\b|\bcompilation\b|\btiktok\b|топ\s*10|(?:^|[\s.,!?;:\-\(\[])шок(?:$|[\s.,!?;:\-\)\]])|урок|обучени[еяю]|обучающ|туториал|гайд|инструкци[яи]|пошагов|мастер[\s\-]?класс|вебинар|(?:^|[\s.,!?;:\-\(\[])курс(?:$|[\s.,!?;:\-\)\]])|как\s+(?:сделать|создать|сгенерировать|делать|снять|пользоваться|работать)|(?:^|[\s.,!?;:\-\(\[])обзор(?:$|[\s.,!?;:\-\)\]])|(?:^|[\s.,!?;:\-\(\[])разбор(?:$|[\s.,!?;:\-\)\]])|сравнени[ея]|промпт[ыаов]?|за\s+кадром|бэкстейдж|конференци[яию]|лекци[яию]|(?:^|[\s.,!?;:\-\(\[])доклад(?:$|[\s.,!?;:\-\)\]])|симпозиум|семинар|подкаст|интервью|научн(?:ая|ый|ое|ые|ых)\s+(?:конференци|доклад|стать|работ|семинар)/i;
+    var SLOP_RE = /\btutorials?\b|how\s+to\s+(make|create|use|generate|build|animate|film|direct|start)|start\s+making\s+ai|beginner\s+friendly|how\s+i\s+made|step[\s\-]+by[\s\-]+step|(?:full|complete|beginner'?s?|ultimate)\s+(?:guide|course|walkthrough)|\bwalkthrough\b|\bmasterclass\b|\bcrash\s+course\b|\bbootcamp\b|\bworkshop\b|\blessons?\b|\bexplained\b|\bbreakdown\b|\bbehind\s+the\s+scenes\b|\bmaking\s+of\b|tips\s+(?:and|&)\s+tricks|prompt(?:s|ing)?\s+(?:guide|tips|tricks|tutorial|engineering)|best\s+ai\s+(?:video\s+)?(?:tools?|generators?|models?)|free\s+ai\s+(?:video\s+)?(?:tool|generator)|ai\s+video\s+generator|\breview\b|\bcomparison\b|\bbenchmark\b|\bworkflow\b|\bcomfyui\b|\bvs\.?\s+(?:runway|sora|kling|pika|luma|veo|hailuo|vidu|seedance|midjourney|gen[\s\-]?[234])\b|\b(cvpr|iccv|eccv|neurips|iclr|icml|aaai|arxiv|conference|symposium|colloquium|keynote|lectures?|seminars?|webinars?|podcasts?|interviews?|panel\s+discussion|\bpanel\b|\bwas\s+a\s+disaster\b|fireside\s+chat|q\s*&\s*a|livestream|live\s+stream|paper\s+(?:review|explained|summary|presentation)|research\s+(?:paper|talk|presentation)|technical\s+paper|two\s+minute\s+papers)\b|\bsiggraph\b.{0,30}\b(?:talk|paper|course|panel|technical|presentation|lecture)\b|\breaction\b|\bprank\b|\bcompilation\b|\btiktok\b|топ\s*10|(?:^|[\s.,!?;:\-\(\[])шок(?:$|[\s.,!?;:\-\)\]])|урок|обучени[еяю]|обучающ|туториал|гайд|инструкци[яи]|пошагов|мастер[\s\-]?класс|вебинар|(?:^|[\s.,!?;:\-\(\[])курс(?:$|[\s.,!?;:\-\)\]])|как\s+(?:сделать|создать|сгенерировать|делать|снять|пользоваться|работать)|(?:^|[\s.,!?;:\-\(\[])обзор(?:$|[\s.,!?;:\-\)\]])|(?:^|[\s.,!?;:\-\(\[])разбор(?:$|[\s.,!?;:\-\)\]])|сравнени[ея]|промпт[ыаов]?|за\s+кадром|бэкстейдж|конференци[яию]|лекци[яию]|(?:^|[\s.,!?;:\-\(\[])доклад(?:$|[\s.,!?;:\-\)\]])|симпозиум|семинар|подкаст|интервью|научн(?:ая|ый|ое|ые|ых)\s+(?:конференци|доклад|стать|работ|семинар)/i;
     var EDUCATIONAL_CHANNEL_RE = /\b(papers|tutorials?|academy|university|institute|conference|symposium|podcast|explained|reviews?)\b|урок|обучен|конференц|лекци/i;
+    var AI_GENERATOR_RE = /\b(sora|runway(?:\s*ml)?|gen[\-\s]?[234]|kling(?:\s*ai)?|veo\s*[23]?|luma(?:\s*ai)?|dream\s*machine|pika(?:\s*labs)?|hailuo|minimax|vidu(?:\s*ai)?|pixverse|seedance|higgsfield|midjourney|stable\s*diffusion|wan\s*2(?:\.\d)?|suno(?:\s*ai)?|udio|elevenlabs|hedra|genmo|krea(?:\s*ai)?|kaiber|domoai|klingai|runwayapp)\b/i;
+    var AI_CREATION_RE = /\b(ai[\-\s]+generated|generated\s+(?:by|with)\s+ai|made\s+(?:by|with|in|using)\s+ai|created\s+(?:by|with|using)\s+ai|ai[\-\s]+(?:short(?:\s+film)?|film|movie|cinema|animation|animated|music\s+video|visualizer|trailer|sci[\-\s]?fi|horror|fantasy|anime|cyberpunk|steampunk|documentary|asmr)|(?:short|sci[\-\s]?fi|horror|fantasy|cyberpunk|steampunk|animated)\s+ai\s+(?:film|movie|short|cinema|animation|video)|waiff|higgsfield\s+(?:global\s+)?(?:film\s+)?festival|runway\s+ai\s+film\s+festival)\b|сгенерирован[оаы]?\s+(?:ии|нейросет)|создан[оаы]?\s+(?:ии|нейросет)|ии[\-\s]*(?:фильм|кино|анимац|клип|мульт|короткометраж)|нейросет[ьия]\s+(?:фильм|кино|анимац|клип|видео)/i;
+    var AI_CHANNEL_RE = /\b(ai\s+(?:film|films|cinema|movie|movies|studio|studios|art|animation|visuals?|music|short|shorts|creator|labs?)|generative\s+ai|neural\s+cinema)\b|нейросет|ии[\-\s]*(?:кино|фильм|студи|анимац)/i;
+    var AI_TECH_SIG_RE = /(?:^|[\s\n])(?:negative\s+)?prompt\s*:|(?:^|[\s\n])seed\s*:\s*\d+|generated\s+with\s*:|tools?\s+used\s*:/i;
+    var ABOUT_AI_RE = /\b(short\s+film\s+about\s+ai|film\s+about\s+ai|movie\s+about\s+ai|documentary\s+about\s+ai|about\s+artificial\s+intelligence|ai\s+that\s+runs\s+the\s+world|will\s+ai\s+replace|future\s+of\s+ai|ai\s+news|ai\s+update|truth\s+about\s+ai)\b|фильм\s+про\s+ии|фильм\s+об\s+ии|новости\s+ии|будущее\s+ии/i;
     var AI_RELEVANCE_RE = /\b(ai|a\.i\.|sora|runway|kling|pika|luma|midjourney|hailuo|vidu|pixverse|genmo|hedra|veo|gen[\-\s]?3|gen[\-\s]?4|neural|generative|ии|нейросет)/i;
     var FILM_CHANNEL_RE = /\b(film|films|cinema|studio|studios|pictures|animation|visual|visuals|ai|media|fest|festival|arts|production|productions|lab|labs|media)\b|кино|студи|фильм|анимац/i;
 
@@ -450,6 +457,7 @@
     var mem_shelf_cache = {};
     var mem_meta_cache = {};
     var dyn_wl_mem = null;
+    var dyn_bl_mem = null;
     var opened_yt_ids = {};
     var card_modules = null;
     var play_lock_until = 0;
@@ -912,7 +920,21 @@
         var blob = title + ' ' + String(item.desc || '');
         if (SLOP_RE.test(blob)) return true;
         if (EDUCATIONAL_CHANNEL_RE.test(String(item.channel || ''))) return true;
+        if (ABOUT_AI_RE.test(blob) && !AI_GENERATOR_RE.test(blob + ' ' + String(item.channel || ''))) return true;
         if (uppercaseRatio(title) > 0.45) return true;
+        return false;
+    }
+
+    function hasStrongAiProvenance(item) {
+        if (!item) return false;
+        var titleDesc = String(item.title || '') + ' ' + String(item.desc || '');
+        var ch = String(item.channel || '') + ' ' + String(item.channelHandle || '');
+        var allBlob = titleDesc + ' ' + ch;
+        if (AI_GENERATOR_RE.test(allBlob)) return true;
+        if (AI_CREATION_RE.test(titleDesc)) return true;
+        if (AI_TECH_SIG_RE.test(titleDesc)) return true;
+        if (AI_CHANNEL_RE.test(ch)) return true;
+        if (isCuratedWhitelistChannel(item)) return true;
         return false;
     }
 
@@ -966,6 +988,77 @@
         entry.name = item.channel || entry.name || '';
         map[key] = entry;
         saveDynamicWhitelist();
+    }
+
+    function isStaticWhitelistChannel(item) {
+        if (!item) return false;
+        var ch = String(item.channel || '').toLowerCase();
+        var handle = String(item.channelHandle || '').toLowerCase();
+        var i;
+        for (i = 0; i < WL_STUDIOS.length; i++) {
+            var st = WL_STUDIOS[i];
+            var sn = st.name.toLowerCase();
+            var sh = st.handle.toLowerCase();
+            if (ch && ch.indexOf(sn) !== -1) return true;
+            if (handle && handle.indexOf(sh) !== -1) return true;
+            if (ch && sh.length > 2 && ch.indexOf(sh.substring(1)) !== -1) return true;
+        }
+        return false;
+    }
+
+    function getDynamicBlacklist() {
+        if (dyn_bl_mem) return dyn_bl_mem;
+        var raw = storageGet(DYN_BL_KEY, null);
+        if (typeof raw === 'string') raw = safeJsonParse(raw, null);
+        if (raw && typeof raw === 'object') dyn_bl_mem = raw;
+        else dyn_bl_mem = {};
+        return dyn_bl_mem;
+    }
+
+    function saveDynamicBlacklist() {
+        var map = getDynamicBlacklist();
+        var keys = [];
+        for (var k in map) {
+            if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+        }
+        if (keys.length > DYN_BL_LIMIT) {
+            keys.sort(function (a, b) {
+                return (map[b].ts || 0) - (map[a].ts || 0);
+            });
+            var trimmed = {};
+            for (var i = 0; i < DYN_BL_LIMIT; i++) {
+                if (isSafeKey(keys[i])) trimmed[keys[i]] = map[keys[i]];
+            }
+            dyn_bl_mem = trimmed;
+            map = trimmed;
+        }
+        storageSet(DYN_BL_KEY, map);
+    }
+
+    function recordDynamicBlacklistHit(item) {
+        if (!item || isStaticWhitelistChannel(item)) return;
+        var key = channelKeyOf(item);
+        if (!isSafeKey(key)) return;
+        var map = getDynamicBlacklist();
+        var entry = map[key] || { hits: 0, ids: {}, ts: 0, name: item.channel || '' };
+        if (!entry.ids || typeof entry.ids !== 'object') entry.ids = {};
+        var id = String(item.ytId || item.id || '');
+        if (isSafeKey(id) && !entry.ids[id]) {
+            entry.ids[id] = 1;
+            entry.hits = (entry.hits || 0) + 1;
+        }
+        entry.ts = Date.now();
+        entry.name = item.channel || entry.name || '';
+        map[key] = entry;
+        saveDynamicBlacklist();
+    }
+
+    function isDynamicBlacklistedChannel(item) {
+        if (!item || isStaticWhitelistChannel(item)) return false;
+        var key = channelKeyOf(item);
+        if (!isSafeKey(key)) return false;
+        var map = getDynamicBlacklist();
+        return !!(map[key] && (map[key].hits || 0) >= 2);
     }
 
     function isCuratedWhitelistChannel(item) {
@@ -1152,7 +1245,17 @@
             if (sDef.id === 'full_movies' && item.lengthSeconds > 0 && item.lengthSeconds < 600) continue;
             if (isMusicShelf && isHiddenMinimalBlocked(item)) continue;
             if (excludeTechno && isExcludedTechno(item)) continue;
-            if (isSlopOrTutorial(item)) continue;
+            if (isDynamicBlacklistedChannel(item)) continue;
+            if (isSlopOrTutorial(item)) {
+                recordDynamicBlacklistHit(item);
+                continue;
+            }
+            if (mode !== 'wide') {
+                if (!hasStrongAiProvenance(item)) continue;
+            } else {
+                var tdBlob = String(item.title || '') + ' ' + String(item.desc || '');
+                if (!hasStrongAiProvenance(item) && !AI_RELEVANCE_RE.test(tdBlob)) continue;
+            }
 
             var sc = scoreCandidate(item, sDef);
             if (sc < threshold) continue;
@@ -1910,8 +2013,8 @@
     function expandSectionQueries(baseQueries, isMusic) {
         var base = Array.isArray(baseQueries) ? baseQueries : [];
         var mods = isMusic
-            ? ['2026', '2025', '2024', '4k', 'visualizer', 'music video', 'official', 'mix', 'animation', 'cinematic', 'new', 'best']
-            : ['2026', '2025', '2024', '4k', 'cinematic', 'short film', 'official', 'animation', 'new', 'best', 'award', 'scene'];
+            ? ['AI generated', 'Kling AI', 'Runway', 'Sora', 'Midjourney', 'Luma AI', 'Seedance', 'AI visualizer', 'made with AI', '2026', '2025']
+            : ['AI generated', 'Kling AI', 'Runway Gen 3', 'Sora', 'Veo 3', 'Seedance', 'Higgsfield', 'Luma AI', 'Midjourney', 'made with AI', '2026', '2025'];
         var out = [];
         var seen = {};
         function pushQ(q) {
