@@ -8,9 +8,9 @@
   <img src="https://img.shields.io/badge/Category-AI%20Video-722ED1?style=flat-square" alt="AI Video">
 </p>
 
-Набор из **6 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
+Набор из **7 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
 
-## ⚡ Быстрая установка (все 6 плагинов)
+## ⚡ Быстрая установка (все 7 плагинов)
 
 | Плагин | Описание | Githack CDN (основная) | Statically CDN (резерв) | GitHub Raw |
 | :--- | :--- | :--- | :--- | :--- |
@@ -20,6 +20,7 @@
 | `glutv.js` | Glu.tv AI Cinema | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
 | `aiscenix.js` | Aiscenix AI (фильмы и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aiscenix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` |
 | `aifilmflix.js` | AIFilmFlix (ИИ-кино и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
+| `yt_aicinema.js` | AI Cinema YT (прямой каталог YouTube + ИИ-клипы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` |
 
 ---
 
@@ -135,11 +136,32 @@
 
 ---
 
+## 🌟 `yt_aicinema.js` — AI Cinema YT
+
+![AI Cinema YT](https://img.shields.io/badge/AI%20Cinema%20YT-Direct%20YouTube-E62117?style=flat-square)
+
+- Прямой каталог качественного **ИИ-кино и анимированных ИИ-клипов с YouTube** без сторонних сайтов-агрегаторов (прямой опрос `youtubei/v1/search` + курируемые студии и фестивали).
+- **Верхние плитки навигации:** **Поиск**, **Новинки**, **Авторы / Студии**, **Фестивали**, **Жанры**, **ИИ-клипы**.
+- **Тематические полки:** **Недавно просмотренное** (своя изолированная лента вверху), **Фестивали и студии**, **Топ ИИ-кино**, **Новинки**, **Короткометражки**, **Полные фильмы (10+ мин)**, **Sci-Fi**, **Стимпанк**, **Фантастика / Аниме**, **ИИ-клипы: Deep House / Trance / Techno**.
+- **Quality Gate и анти-Shorts:** многоуровневый скоринг (`0..100`), жёсткий отсев YouTube Shorts, туториалов и спама, дедупликация по ID и названию, режимы фильтрации **Строгий** (`≥ 60`) и **Широкий** (`≥ 45`).
+- **Clean YouTube Overlay + язык Lampa:** встроенный оверлей без рамки YouTube (тач-кнопки `▶/❚❚`, `✕`, `-15с/+15с`, `CC`, `■ Стоп`, кликабельный прогресс-бар + пульт ТВ), стартовый предбуфер (`Выкл / 5 сек / 8 сек`), связка **язык Lampa = язык озвучки или субтитров** (приоритет `hl`, `cc_lang_pref`, `yt_aicinema_ytdlp_server`), маршрутизация по глобальной настройке плеера `Lampa.Storage.field('player')` и опциональный локальный `YT-DLP` шлюз для внешних плееров (Vimu / VLC).
+- **Изолированная история:** открытые ролики не попадают в общую историю Lampa и сохраняются только в собственной полке `yt_aic_recent_v1`.
+
+**Ссылки для подключения (3 CDN-варианта):**
+- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js`
+- **Вариант 2 (Statically CDN — резервный прокси):**
+  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js`
+- **Вариант 3 (Прямая ссылка GitHub):**
+  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js`
+
+---
+
 ## 🔐 Нативный транспорт и безопасность
 
 - 🛡️ **Android TV / Smart TV:** запросы идут через нативный HTTP-транспорт (`Lampa.Reguest().native()`) без `jsonp` и без `eval`.
 - 🔒 **Защита от XSS и инъекций:** строгое экранирование и санитизация метаданных (`esc()` / `stripHtml()` / `sanitizeText()`), валидация ссылок (`safeHttpUrl()`), белый список доменов (`isAllowedHost`), лимит размера ответа (`1 МБ`) и `sandbox` для резервных `iframe`.
-- 🕓 **Изолированная история просмотра:** карточки всех 6 плагинов не засоряют общую историю Lampa — у каждого плагина своя полка **«Недавно просмотренное»**.
+- 🕓 **Изолированная история просмотра:** карточки всех 7 плагинов не засоряют общую историю Lampa — у каждого плагина своя полка **«Недавно просмотренное»**.
 - ⚙️ **Строгий ES5:** полная совместимость со старыми WebView (включая Android 7.x).
 - 🔇 **Субтитры по умолчанию отключены** (`subtitles: []` + отключение `textTracks`), антифрод-паузы при скролле.
 - 📌 **Аккуратное меню:** все плагины добавляются в конец основного списка (выше «Настройки» / «Консоль»).
