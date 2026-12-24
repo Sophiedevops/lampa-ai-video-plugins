@@ -4,7 +4,7 @@
     if (window.yt_aicinema2_lampa_plugin) return;
     window.yt_aicinema2_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.0.1';
     var SVC_NAME = 'yt_aicinema2';
     var MENU_TITLE = 'AI Cinema YT 2';
     var HISTORY_SOURCE = 'yt_aicinema2';
@@ -32,6 +32,13 @@
         'https://api.allorigins.win/raw?url='
     ];
     var WEB_SEARCH_TIMEOUT_MS = 7000;
+    var INVIDIOUS_REGISTRY_URL = 'https://api.invidious.io/instances.json?sort_by=api,health';
+    var INVIDIOUS_SEED_INSTANCES = [
+        'https://yt.chocolatemoo53.com'
+    ];
+    var INVIDIOUS_CACHE_KEY = 'yt_aic2_inv_instances_v1';
+    var INVIDIOUS_CACHE_TTL = 6 * 60 * 60 * 1000;
+    var INVIDIOUS_TIMEOUT_MS = 7000;
 
     var TIMEOUT_MS = 15000;
     var CASCADE_TIMEOUT_MS = 4500;
@@ -260,7 +267,8 @@
     var VERTICAL_ASPECT_RE = /\b9\s*[:x\/]\s*16\b/i;
     var HIDDEN_FILTER_RE = /\bminimal\b|minimal[\s\-_]?(techno|house|deep|tech|dub)|microhouse|минимал/i;
     var EXCLUDED_TECHNO_RE = /\b(techno|hard\s*techno|acid\s*techno|melodic\s*techno)\b|техно/i;
-    var SLOP_RE = /\btutorial\b|how\s+to\s+(make|create|use|generate)|how\s+i\s+made|prompt\s+guide|workflow\b|comfyui\s+tutorial|\breaction\b|\bprank\b|\bcompilation\b|\btiktok\b|топ\s*10|(?:^|[\s.,!?;:\-\(\[])шок(?:$|[\s.,!?;:\-\)\]])|урок|как\s+сделать|гайд\s+по/i;
+    var SLOP_RE = /\btutorials?\b|how\s+to\s+(make|create|use|generate|build|animate|film|direct)|how\s+i\s+made|step[\s\-]+by[\s\-]+step|(?:full|complete|beginner'?s?|ultimate)\s+(?:guide|course|walkthrough)|\bwalkthrough\b|\bmasterclass\b|\bcrash\s+course\b|\bbootcamp\b|\bworkshop\b|\blessons?\b|\bexplained\b|\bbreakdown\b|\bbehind\s+the\s+scenes\b|\bmaking\s+of\b|tips\s+(?:and|&)\s+tricks|prompt(?:s|ing)?\s+(?:guide|tips|tricks|tutorial|engineering)|best\s+ai\s+(?:video\s+)?(?:tools?|generators?|models?)|free\s+ai\s+(?:video\s+)?(?:tool|generator)|ai\s+video\s+generator|\breview\b|\bcomparison\b|\bbenchmark\b|\bworkflow\b|\bcomfyui\b|\bvs\.?\s+(?:runway|sora|kling|pika|luma|veo|hailuo|vidu|seedance|midjourney|gen[\s\-]?[234])\b|\b(cvpr|iccv|eccv|neurips|iclr|icml|aaai|arxiv|conference|symposium|colloquium|keynote|lectures?|seminars?|webinars?|podcasts?|interviews?|panel\s+discussion|fireside\s+chat|q\s*&\s*a|livestream|live\s+stream|paper\s+(?:review|explained|summary|presentation)|research\s+(?:paper|talk|presentation)|technical\s+paper|two\s+minute\s+papers)\b|\bsiggraph\b.{0,30}\b(?:talk|paper|course|panel|technical|presentation|lecture)\b|\breaction\b|\bprank\b|\bcompilation\b|\btiktok\b|топ\s*10|(?:^|[\s.,!?;:\-\(\[])шок(?:$|[\s.,!?;:\-\)\]])|урок|обучени[еяю]|обучающ|туториал|гайд|инструкци[яи]|пошагов|мастер[\s\-]?класс|вебинар|(?:^|[\s.,!?;:\-\(\[])курс(?:$|[\s.,!?;:\-\)\]])|как\s+(?:сделать|создать|сгенерировать|делать|снять|пользоваться|работать)|(?:^|[\s.,!?;:\-\(\[])обзор(?:$|[\s.,!?;:\-\)\]])|(?:^|[\s.,!?;:\-\(\[])разбор(?:$|[\s.,!?;:\-\)\]])|сравнени[ея]|промпт[ыаов]?|за\s+кадром|бэкстейдж|конференци[яию]|лекци[яию]|(?:^|[\s.,!?;:\-\(\[])доклад(?:$|[\s.,!?;:\-\)\]])|симпозиум|семинар|подкаст|интервью|научн(?:ая|ый|ое|ые|ых)\s+(?:конференци|доклад|стать|работ|семинар)/i;
+    var EDUCATIONAL_CHANNEL_RE = /\b(papers|tutorials?|academy|university|institute|conference|symposium|podcast|explained|reviews?)\b|урок|обучен|конференц|лекци/i;
     var AI_RELEVANCE_RE = /\b(ai|a\.i\.|sora|runway|kling|pika|luma|midjourney|hailuo|vidu|pixverse|genmo|hedra|veo|gen[\-\s]?3|gen[\-\s]?4|neural|generative|ии|нейросет)/i;
     var FILM_CHANNEL_RE = /\b(film|films|cinema|studio|studios|pictures|animation|visual|visuals|ai|media|fest|festival|arts|production|productions|lab|labs|media)\b|кино|студи|фильм|анимац/i;
 
@@ -448,6 +456,10 @@
     var yt_api_state = 'idle';
     var yt_api_cbs = [];
     var yt_api_timer = null;
+    var inv_instances_mem = null;
+    var inv_instances_ts = 0;
+    var inv_fetch_inflight = false;
+    var inv_fetch_cbs = [];
     var yt_api_poll = null;
     var yt_overlay_seq = 0;
     var active_yt_overlay = null;
@@ -610,6 +622,16 @@
             if (host.length > d.length + 1 && host.substring(host.length - d.length - 1) === '.' + d) return true;
         }
         return false;
+    }
+
+    function sanitizeInvidiousOrigin(uri) {
+        if (typeof uri !== 'string') return '';
+        var s = trimStr(uri);
+        var auth = /^https:\/\/([^\/?#]+)/i.exec(s);
+        if (!auth || !auth[1] || auth[1].indexOf('@') !== -1) return '';
+        var host = hostFromUrl(s);
+        if (!host || host.indexOf('.') === -1 || isPrivateOrLocalHost(host)) return '';
+        return 'https://' + auth[1].toLowerCase();
     }
 
     function isTvOrAndroid() {
@@ -889,6 +911,7 @@
         var title = String(item.title || '');
         var blob = title + ' ' + String(item.desc || '');
         if (SLOP_RE.test(blob)) return true;
+        if (EDUCATIONAL_CHANNEL_RE.test(String(item.channel || ''))) return true;
         if (uppercaseRatio(title) > 0.45) return true;
         return false;
     }
@@ -1613,43 +1636,233 @@
         return { items: items, continuation: continuation };
     }
 
-    function webSearchGet(query, callback) {
-        var target = 'https://www.youtube.com/results?search_query=' +
-            encodeURIComponent(String(query || '')) +
-            '&sp=EgIQAQ%253D%253D&hl=' +
-            encodeURIComponent(getLampaLang());
-        var candidates = [];
-        var customProxy = getProxyBase();
-        if (customProxy) candidates.push(buildProxyUrl(customProxy, target));
-        for (var p = 0; p < WEB_SEARCH_PROXIES.length; p++) {
-            candidates.push(WEB_SEARCH_PROXIES[p] + encodeURIComponent(target));
+    function getInvidiousInstances(callback) {
+        var now = Date.now();
+        if (inv_instances_mem && inv_instances_mem.length && (now - inv_instances_ts) < INVIDIOUS_CACHE_TTL) {
+            return callback(inv_instances_mem.slice());
         }
 
+        var cached = storageGet(INVIDIOUS_CACHE_KEY, null);
+        if (typeof cached === 'string') cached = safeJsonParse(cached, null);
+        if (cached && typeof cached === 'object' && cached.ts && (now - cached.ts) < INVIDIOUS_CACHE_TTL && Array.isArray(cached.list)) {
+            var validCached = [];
+            var seenCached = {};
+            for (var ci = 0; ci < cached.list.length; ci++) {
+                var cu = sanitizeInvidiousOrigin(cached.list[ci]);
+                if (cu && isSafeKey(cu) && !seenCached[cu]) {
+                    seenCached[cu] = true;
+                    validCached.push(cu);
+                }
+            }
+            if (validCached.length) {
+                inv_instances_mem = validCached;
+                inv_instances_ts = cached.ts;
+                return callback(validCached.slice());
+            }
+        }
+
+        inv_fetch_cbs.push(callback);
+        if (inv_fetch_inflight) return;
+        inv_fetch_inflight = true;
+
+        xhrGetText(INVIDIOUS_REGISTRY_URL, INVIDIOUS_TIMEOUT_MS, function (err, text) {
+            var live = [];
+            var seen = {};
+            var registryOk = false;
+
+            if (!err && text) {
+                var arr = safeJsonParse(text, null);
+                if (Array.isArray(arr)) {
+                    for (var i = 0; i < arr.length && live.length < 6; i++) {
+                        var entry = arr[i];
+                        if (!Array.isArray(entry) || entry.length < 2 || !entry[1] || typeof entry[1] !== 'object') continue;
+                        if (!entry[1].api || entry[1].type !== 'https') continue;
+                        var origin = sanitizeInvidiousOrigin(entry[1].uri);
+                        if (origin && isSafeKey(origin) && !seen[origin]) {
+                            seen[origin] = true;
+                            live.push(origin);
+                        }
+                    }
+                    if (live.length) registryOk = true;
+                }
+            }
+
+            var out = live.slice();
+            for (var s = 0; s < INVIDIOUS_SEED_INSTANCES.length; s++) {
+                var seed = sanitizeInvidiousOrigin(INVIDIOUS_SEED_INSTANCES[s]);
+                if (seed && isSafeKey(seed) && !seen[seed]) {
+                    seen[seed] = true;
+                    out.push(seed);
+                }
+            }
+
+            inv_instances_mem = out;
+            if (registryOk) {
+                inv_instances_ts = Date.now();
+                storageSet(INVIDIOUS_CACHE_KEY, { ts: inv_instances_ts, list: out });
+            } else {
+                inv_instances_ts = Date.now() - INVIDIOUS_CACHE_TTL + 60000;
+            }
+
+            var cbs = inv_fetch_cbs.slice();
+            inv_fetch_cbs = [];
+            inv_fetch_inflight = false;
+            for (var k = 0; k < cbs.length; k++) {
+                try { cbs[k](out.slice()); } catch (e) {}
+            }
+        });
+    }
+
+    function parseInvidiousSearch(json) {
+        var items = [];
+        if (!Array.isArray(json)) return { items: items, continuation: '' };
+
+        var maxItems = Math.min(json.length, 40);
+        var nowSec = Date.now() / 1000;
+        for (var i = 0; i < maxItems; i++) {
+            var v = json[i];
+            if (!v || typeof v !== 'object') continue;
+            if (v.type && v.type !== 'video') continue;
+            if (v.liveNow || v.isUpcoming) continue;
+
+            var ytId = String(v.videoId || '');
+            if (!YT_ID_RE.test(ytId) || !isSafeKey(ytId)) continue;
+
+            var title = stripTags(v.title || '') || ytId;
+            var channel = stripTags(v.author || '');
+            var channelId = String(v.authorId || '');
+            var channelHandle = String(v.authorUrl || '');
+            var verified = !!v.authorVerified;
+            var lenSec = parseInt(v.lengthSeconds, 10) || 0;
+            var viewCount = parseInt(v.viewCount, 10) || 0;
+            var pubText = stripTags(v.publishedText || '');
+            var ageDays = parsePublishedAgeDays(pubText);
+            if (ageDays === 9999 && typeof v.published === 'number' && v.published > 0) {
+                ageDays = Math.max(0, Math.floor((nowSec - v.published) / 86400));
+            }
+            var desc = stripTags(v.description || '');
+            var isHd = !!(v.is4k || v.is8k);
+            var hasCaptions = !!v.hasCaptions;
+            var poster = 'https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg';
+
+            var thumbs = [];
+            if (Array.isArray(v.videoThumbnails)) {
+                for (var t = 0; t < v.videoThumbnails.length; t++) {
+                    var vt = v.videoThumbnails[t];
+                    if (vt && vt.width > 0 && vt.height > 0) {
+                        thumbs.push({ width: vt.width, height: vt.height });
+                    }
+                }
+            }
+
+            items.push({
+                id: ytId,
+                ytId: ytId,
+                source: HISTORY_SOURCE,
+                _yt_aicinema2: true,
+                title: title,
+                name: title,
+                channel: channel,
+                channelId: channelId,
+                channelHandle: channelHandle,
+                verified: verified,
+                isHd: isHd,
+                hasCaptions: hasCaptions,
+                badgeText: isHd ? 'HD' : '',
+                lengthText: lenSec > 0 ? formatTime(lenSec) : '',
+                lengthSeconds: lenSec,
+                viewCountText: viewCount ? String(viewCount) : '',
+                viewCount: viewCount,
+                publishedText: pubText,
+                ageDays: ageDays,
+                desc: desc,
+                thumbnails: thumbs,
+                img: poster,
+                poster: poster,
+                background: poster,
+                _raw: v
+            });
+        }
+
+        return { items: items, continuation: '' };
+    }
+
+    function webSearchGet(query, callback) {
+        var qStr = String(query || '');
+        var target = 'https://www.youtube.com/results?search_query=' +
+            encodeURIComponent(qStr) +
+            '&sp=EgIQAQ%253D%253D&hl=' +
+            encodeURIComponent(getLampaLang());
+        var customProxy = getProxyBase();
+
         enqueueApi(function (release) {
-            var idx = 0;
-            function finish(err, parsed, status) {
+            var finished = false;
+            function finish(err, result, status) {
+                if (finished) return;
+                finished = true;
                 release(status || 0);
-                if (err || !parsed) {
+                if (err || !result) {
                     callback(err || new Error('web search failed'), { items: [], continuation: '' });
                 } else {
-                    callback(null, parseInnertubeSearch(parsed));
+                    callback(null, result);
                 }
             }
-            function tryNext(lastErr, lastStatus) {
-                if (idx >= candidates.length) {
-                    return finish(lastErr || new Error('all web proxies failed'), null, lastStatus || 0);
-                }
-                var proxyUrl = candidates[idx++];
-                xhrGetText(proxyUrl, WEB_SEARCH_TIMEOUT_MS, function (err, html, status) {
-                    if (!err && html) {
-                        var data = extractYtInitialData(html);
-                        if (data) return finish(null, data, status || 200);
-                        return tryNext(new Error('ytInitialData missing'), status || 0);
+
+            function tryWebProxies(lastErr, lastStatus) {
+                var pIdx = 0;
+                function nextProxy(err, status) {
+                    if (pIdx >= WEB_SEARCH_PROXIES.length) {
+                        return finish(err || lastErr || new Error('all web proxies failed'), null, status || lastStatus || 0);
                     }
-                    tryNext(err, status);
+                    var proxyUrl = WEB_SEARCH_PROXIES[pIdx++] + encodeURIComponent(target);
+                    xhrGetText(proxyUrl, WEB_SEARCH_TIMEOUT_MS, function (gErr, html, gStatus) {
+                        if (!gErr && html) {
+                            var data = extractYtInitialData(html);
+                            if (data) return finish(null, parseInnertubeSearch(data), gStatus || 200);
+                            return nextProxy(new Error('ytInitialData missing'), gStatus || 0);
+                        }
+                        nextProxy(gErr, gStatus);
+                    });
+                }
+                nextProxy(lastErr, lastStatus);
+            }
+
+            function tryInvidious(lastErr, lastStatus) {
+                getInvidiousInstances(function (instances) {
+                    var iIdx = 0;
+                    function nextInv(err, status) {
+                        if (iIdx >= instances.length) {
+                            return tryWebProxies(err || lastErr, status || lastStatus);
+                        }
+                        var invUrl = instances[iIdx++] + '/api/v1/search?q=' + encodeURIComponent(qStr) + '&type=video';
+                        xhrGetText(invUrl, INVIDIOUS_TIMEOUT_MS, function (gErr, text, gStatus) {
+                            if (!gErr && text) {
+                                var arr = safeJsonParse(text, null);
+                                if (Array.isArray(arr) && arr.length > 0) {
+                                    return finish(null, parseInvidiousSearch(arr), gStatus || 200);
+                                }
+                                return nextInv(new Error('invidious empty'), gStatus || 0);
+                            }
+                            nextInv(gErr, gStatus);
+                        });
+                    }
+                    nextInv(lastErr, lastStatus);
                 });
             }
-            tryNext(null, 0);
+
+            if (customProxy) {
+                var customUrl = buildProxyUrl(customProxy, target);
+                xhrGetText(customUrl, WEB_SEARCH_TIMEOUT_MS, function (err, html, status) {
+                    if (!err && html) {
+                        var data = extractYtInitialData(html);
+                        if (data) return finish(null, parseInnertubeSearch(data), status || 200);
+                        return tryInvidious(new Error('ytInitialData missing'), status || 0);
+                    }
+                    tryInvidious(err, status);
+                });
+            } else {
+                tryInvidious(null, 0);
+            }
         });
     }
 
@@ -1719,7 +1932,7 @@
                 if (!err && res && res.items && res.items.length) {
                     for (var i = 0; i < res.items.length; i++) rawItems.push(res.items[i]);
                 }
-                if (rawItems.length >= 45 || qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
+                if (rawItems.length >= 30 || qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
                     finish();
                 } else {
                     runNextQuery();
@@ -3266,40 +3479,37 @@
             onCreate: function () {
                 var self = this;
                 queue = SHELVES.slice();
-                var out = [navRow()];
-                var recent = getRecentList();
-                if (recent.length) {
-                    for (var r = 0; r < recent.length; r++) recent[r].params = { module: mods };
-                    out.push({
-                        title: tr('yt_aic2_recent', 'Недавно просмотренное'),
-                        results: recent.slice(0, RECENT_LIMIT),
-                        total_pages: 1,
-                        more: { mode: 'recent', slug: 'recent' }
-                    });
-                }
-                self.build(out);
-                if (self.activity && typeof self.activity.loader === 'function') {
-                    try { self.activity.loader(false); } catch (e) {}
-                }
-                if (queue.length && typeof self.append === 'function') {
-                    var initial = queue.splice(0, SHELF_BATCH_SIZE);
-                    loadBatch(initial, function (lines) {
-                        if (destroyed || !lines || !lines.length) return;
-                        try { self.append(lines); } catch (e) {}
-                    });
-                }
+                var initial = queue.splice(0, 2);
+                loadBatch(initial, function (lines) {
+                    if (destroyed) return;
+                    var out = [navRow()];
+                    var recent = getRecentList();
+                    if (recent.length) {
+                        for (var r = 0; r < recent.length; r++) recent[r].params = { module: mods };
+                        out.push({
+                            title: tr('yt_aic2_recent', 'Недавно просмотренное'),
+                            results: recent.slice(0, RECENT_LIMIT),
+                            total_pages: 1,
+                            more: { mode: 'recent', slug: 'recent' }
+                        });
+                    }
+                    if (lines && lines.length) out = out.concat(lines);
+                    self.build(out);
+                });
             },
             onDestroy: function () {
                 destroyed = true;
             },
             onNext: function (resolve, reject) {
-                if (!queue.length) return reject();
+                if (destroyed || !queue.length) return reject();
                 var nextDefs = queue.splice(0, SHELF_BATCH_SIZE);
                 loadBatch(nextDefs, function (lines) {
+                    if (destroyed) return reject();
                     if (lines.length) resolve(lines);
                     else if (queue.length) {
                         var retryDefs = queue.splice(0, SHELF_BATCH_SIZE);
                         loadBatch(retryDefs, function (lines2) {
+                            if (destroyed) return reject();
                             if (lines2.length) resolve(lines2);
                             else reject();
                         });
