@@ -299,7 +299,7 @@
         yt_aic_set_sub_en:         { ru: 'Английский (EN)', uk: 'Англійська (EN)', be: 'Англійская (EN)', en: 'English (EN)' },
         yt_aic_set_sub_off:        { ru: 'Выкл', uk: 'Вимк', be: 'Выкл', en: 'Off' },
         yt_aic_set_ytdlp_name:     { ru: 'Сервер yt-dlp (для внешнего плеера)', uk: 'Сервер yt-dlp (для зовнішнього плеєра)', be: 'Сервер yt-dlp (для знешняга плэера)', en: 'yt-dlp Server (External Player)' },
-        yt_aic_set_ytdlp_descr:    { ru: 'Опционально: URL (например http://192.168.1.128:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.128:8765), використовується лише якщо в Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.128:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.128:8765), used only when an external player is selected in Settings → Player' },
+        yt_aic_set_ytdlp_descr:    { ru: 'Опционально: URL (например http://192.168.1.x:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.x:8765), використовується лише якщо в Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.x:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.x:8765), used only when an external player is selected in Settings → Player' },
         yt_aic_set_proxy_name:     { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', be: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)' },
         yt_aic_set_proxy_descr:    { ru: 'Используется только в браузере; на Android TV запросы идут напрямую', uk: 'Використовується лише в браузері; на Android TV запити йдуть напряму', be: 'Выкарыстоўваецца толькі ў браўзеры; на Android TV запыты ідуць напрамую', en: 'Used on Desktop Web only; Android TV connects directly' },
         yt_aic_loading:            { ru: 'Загрузка плеера...', uk: 'Завантаження плеєра...', be: 'Загрузка плэера...', en: 'Loading player...' },
@@ -391,12 +391,89 @@
         return isValidHttpUrl(url);
     }
 
+    function isSafeKey(k) {
+        return typeof k === 'string' && k.length > 0 && k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
+    }
+
+    function safeJsonParse(str, fallback) {
+        try {
+            return JSON.parse(str, function (k, v) {
+                if (k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
+                return v;
+            });
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function isPrivateOrLocalHost(host) {
+        if (!host || typeof host !== 'string') return true;
+        var h = trimStr(host).toLowerCase();
+        if (!h) return true;
+        if (h.charAt(0) === '[' && h.charAt(h.length - 1) === ']') {
+            h = h.substring(1, h.length - 1);
+        }
+        h = h.replace(/\.+$/, '');
+        if (!h) return true;
+
+        if (h === 'localhost') return true;
+        if (h.length > 6 && h.substring(h.length - 6) === '.local') return true;
+        if (h.length > 9 && h.substring(h.length - 9) === '.internal') return true;
+
+        if (h.indexOf(':') !== -1) {
+            if (h === '::1' || h === '0:0:0:0:0:0:0:1' || h === '::' || h === '0:0:0:0:0:0:0:0') return true;
+            if (/^fe[89ab][0-9a-f]{0,1}:/i.test(h)) return true;
+            if (/^f[cd][0-9a-f]{0,2}:/i.test(h)) return true;
+            if (/^::ffff:/i.test(h)) {
+                var mapped = h.substring(7);
+                if (mapped.indexOf('.') !== -1) return isPrivateOrLocalHost(mapped);
+                return true;
+            }
+            return false;
+        }
+
+        if (/^\d+$/.test(h)) return true;
+        if (/^0x[0-9a-f]+$/i.test(h)) return true;
+
+        var parts = h.split('.');
+        var allNumeric = true;
+        var i;
+        for (i = 0; i < parts.length; i++) {
+            if (!parts[i] || !/^(0x[0-9a-f]+|\d+)$/i.test(parts[i])) {
+                allNumeric = false;
+                break;
+            }
+        }
+        if (allNumeric) {
+            for (i = 0; i < parts.length; i++) {
+                if (/^0x/i.test(parts[i])) return true;
+                if (parts[i].length > 1 && parts[i].charAt(0) === '0') return true;
+            }
+            if (parts.length !== 4) return true;
+            var a = parseInt(parts[0], 10);
+            var b = parseInt(parts[1], 10);
+            var c = parseInt(parts[2], 10);
+            var d = parseInt(parts[3], 10);
+            if (a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 || d > 255) return true;
+            if (a === 0 || a === 10 || a === 127) return true;
+            if (a === 169 && b === 254) return true;
+            if (a === 172 && b >= 16 && b <= 31) return true;
+            if (a === 192 && b === 168) return true;
+        }
+
+        return false;
+    }
+
     function hostFromUrl(url) {
         var m = /^https?:\/\/([^\/?#]+)/i.exec(safeHttpUrl(url));
         if (!m) return '';
         var h = m[1].toLowerCase();
         var at = h.indexOf('@');
         if (at !== -1) h = h.substring(at + 1);
+        if (h.charAt(0) === '[') {
+            var closeBr = h.indexOf(']');
+            if (closeBr !== -1) return h.substring(0, closeBr + 1);
+        }
         var colon = h.indexOf(':');
         if (colon !== -1) h = h.substring(0, colon);
         return h;
@@ -405,6 +482,7 @@
     function isAllowedHost(url) {
         var host = hostFromUrl(url);
         if (!host) return false;
+        if (isPrivateOrLocalHost(host)) return false;
         for (var i = 0; i < ALLOWED_HOSTS.length; i++) {
             var d = ALLOWED_HOSTS[i];
             if (host === d) return true;
@@ -691,6 +769,7 @@
     function getDynamicWhitelist() {
         if (dyn_wl_mem) return dyn_wl_mem;
         var raw = storageGet(DYN_WL_KEY, null);
+        if (typeof raw === 'string') raw = safeJsonParse(raw, null);
         if (raw && typeof raw === 'object') dyn_wl_mem = raw;
         else dyn_wl_mem = {};
         return dyn_wl_mem;
@@ -700,14 +779,16 @@
         var map = getDynamicWhitelist();
         var keys = [];
         for (var k in map) {
-            if (Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+            if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
         }
         if (keys.length > DYN_WL_LIMIT) {
             keys.sort(function (a, b) {
                 return (map[b].ts || 0) - (map[a].ts || 0);
             });
             var trimmed = {};
-            for (var i = 0; i < DYN_WL_LIMIT; i++) trimmed[keys[i]] = map[keys[i]];
+            for (var i = 0; i < DYN_WL_LIMIT; i++) {
+                if (isSafeKey(keys[i])) trimmed[keys[i]] = map[keys[i]];
+            }
             dyn_wl_mem = trimmed;
             map = trimmed;
         }
@@ -722,11 +803,12 @@
     function recordDynamicWhitelistHit(item, score) {
         if (!item || score < 70) return;
         var key = channelKeyOf(item);
-        if (!key) return;
+        if (!isSafeKey(key)) return;
         var map = getDynamicWhitelist();
         var entry = map[key] || { hits: 0, ids: {}, ts: 0, name: item.channel || '' };
+        if (!entry.ids || typeof entry.ids !== 'object') entry.ids = {};
         var id = String(item.ytId || item.id || '');
-        if (id && !entry.ids[id]) {
+        if (isSafeKey(id) && !entry.ids[id]) {
             entry.ids[id] = 1;
             entry.hits = (entry.hits || 0) + 1;
         }
@@ -757,7 +839,7 @@
         }
 
         var dkey = channelKeyOf(item);
-        if (dkey) {
+        if (isSafeKey(dkey)) {
             var dyn = getDynamicWhitelist();
             if (dyn[dkey] && (dyn[dkey].hits || 0) >= 3) return true;
         }
@@ -812,7 +894,7 @@
                 var words = String(queries[q]).toLowerCase().split(/\s+/);
                 for (var w = 0; w < words.length; w++) {
                     var word = words[w];
-                    if (word.length < 3 || stopWords[word]) continue;
+                    if (word.length < 3 || (isSafeKey(word) && Object.prototype.hasOwnProperty.call(stopWords, word))) continue;
                     if (titleLower.indexOf(word) !== -1) {
                         kwMatched = true;
                         break;
@@ -871,21 +953,21 @@
             var sc = parseInt(c.score, 10) || 0;
 
             var existingIdx = -1;
-            if (id && typeof byId[id] === 'number') existingIdx = byId[id];
-            else if (nt && typeof byTitle[nt] === 'number') existingIdx = byTitle[nt];
+            if (isSafeKey(id) && typeof byId[id] === 'number') existingIdx = byId[id];
+            else if (isSafeKey(nt) && typeof byTitle[nt] === 'number') existingIdx = byTitle[nt];
 
             if (existingIdx !== -1) {
                 var prev = out[existingIdx];
                 if (sc > (parseInt(prev.score, 10) || 0)) {
                     out[existingIdx] = c;
-                    if (id) byId[id] = existingIdx;
-                    if (nt) byTitle[nt] = existingIdx;
+                    if (isSafeKey(id)) byId[id] = existingIdx;
+                    if (isSafeKey(nt)) byTitle[nt] = existingIdx;
                 }
             } else {
                 var idx = out.length;
                 out.push(c);
-                if (id) byId[id] = idx;
-                if (nt) byTitle[nt] = idx;
+                if (isSafeKey(id)) byId[id] = idx;
+                if (isSafeKey(nt)) byTitle[nt] = idx;
             }
         }
         return out;
@@ -912,7 +994,7 @@
 
             var card = {};
             for (var k in item) {
-                if (Object.prototype.hasOwnProperty.call(item, k) && k !== '_raw') card[k] = item[k];
+                if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(item, k) && k !== '_raw') card[k] = item[k];
             }
             card.score = sc;
             card.isMusic = isMusicShelf || !!item.isMusic;
@@ -932,10 +1014,12 @@
 
     function loadShelfCacheMap() {
         var raw = storageGet(SHELF_CACHE_KEY, null);
+        if (typeof raw === 'string') raw = safeJsonParse(raw, null);
         return (raw && typeof raw === 'object') ? raw : {};
     }
 
     function getCachedShelf(cacheKey) {
+        if (!isSafeKey(cacheKey)) return null;
         var now = Date.now();
         var entry = mem_shelf_cache[cacheKey];
         if (entry && entry.ts && (now - entry.ts) < SHELF_CACHE_TTL) return entry.cards;
@@ -949,6 +1033,7 @@
     }
 
     function saveCachedShelf(cacheKey, cards) {
+        if (!isSafeKey(cacheKey)) return;
         var now = Date.now();
         var compact = [];
         for (var i = 0; i < Math.min((cards || []).length, 40); i++) {
@@ -984,7 +1069,7 @@
         map[cacheKey] = entry;
         var keys = [];
         for (var k in map) {
-            if (Object.prototype.hasOwnProperty.call(map, k)) {
+            if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(map, k)) {
                 if (!map[k] || (now - (map[k].ts || 0)) >= SHELF_CACHE_TTL) delete map[k];
                 else keys.push(k);
             }
@@ -992,14 +1077,16 @@
         if (keys.length > SHELF_CACHE_LIMIT) {
             keys.sort(function (a, b) { return (map[b].ts || 0) - (map[a].ts || 0); });
             var trimmed = {};
-            for (var j = 0; j < SHELF_CACHE_LIMIT; j++) trimmed[keys[j]] = map[keys[j]];
+            for (var j = 0; j < SHELF_CACHE_LIMIT; j++) {
+                if (isSafeKey(keys[j])) trimmed[keys[j]] = map[keys[j]];
+            }
             map = trimmed;
         }
         storageSet(SHELF_CACHE_KEY, map);
     }
 
     function saveVideoMeta(card) {
-        if (!card || !card.ytId) return;
+        if (!card || !isSafeKey(card.ytId)) return;
         var now = Date.now();
         var meta = {
             ts: now,
@@ -1013,11 +1100,12 @@
         mem_meta_cache[card.ytId] = meta;
 
         var raw = storageGet(META_CACHE_KEY, null);
+        if (typeof raw === 'string') raw = safeJsonParse(raw, null);
         var map = (raw && typeof raw === 'object') ? raw : {};
         map[card.ytId] = meta;
         var keys = [];
         for (var k in map) {
-            if (Object.prototype.hasOwnProperty.call(map, k)) {
+            if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(map, k)) {
                 if (!map[k] || (now - (map[k].ts || 0)) >= META_CACHE_TTL) delete map[k];
                 else keys.push(k);
             }
@@ -1025,7 +1113,9 @@
         if (keys.length > META_CACHE_LIMIT) {
             keys.sort(function (a, b) { return (map[b].ts || 0) - (map[a].ts || 0); });
             var trimmed = {};
-            for (var i = 0; i < META_CACHE_LIMIT; i++) trimmed[keys[i]] = map[keys[i]];
+            for (var i = 0; i < META_CACHE_LIMIT; i++) {
+                if (isSafeKey(keys[i])) trimmed[keys[i]] = map[keys[i]];
+            }
             map = trimmed;
         }
         storageSet(META_CACHE_KEY, map);
@@ -1070,14 +1160,16 @@
         try { xhr = new XMLHttpRequest(); } catch (e) { return finish(e, null, 0); }
         try {
             xhr.open('POST', url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
             xhr.timeout = timeoutMs || TIMEOUT_MS;
             xhr.setRequestHeader('Content-Type', 'application/json');
         } catch (e2) { return finish(e2, null, 0); }
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4) return;
             if (xhr.status >= 200 && xhr.status < 300) {
-                try { finish(null, JSON.parse(xhr.responseText || '{}'), xhr.status); }
-                catch (ep) { finish(ep, null, xhr.status); }
+                var parsed = safeJsonParse(xhr.responseText || '{}', null);
+                if (parsed === null || typeof parsed !== 'object') finish(new Error('invalid json'), null, xhr.status);
+                else finish(null, parsed, xhr.status);
             } else {
                 finish(new Error('HTTP ' + xhr.status), null, xhr.status);
             }
@@ -1108,12 +1200,9 @@
                     var net = new Lampa.Reguest();
                     net.timeout(timeoutMs || TIMEOUT_MS);
                     net.native(url, function (raw) {
-                        try {
-                            var parsed = typeof raw === 'object' ? raw : JSON.parse(String(raw || '{}'));
-                            done(null, parsed, 200);
-                        } catch (ep) {
-                            done(ep, null, 0);
-                        }
+                        var parsed = typeof raw === 'object' ? raw : safeJsonParse(String(raw || '{}'), null);
+                        if (parsed === null || typeof parsed !== 'object') done(new Error('invalid json'), null, 0);
+                        else done(null, parsed, 200);
                     }, function () {
                         done(new Error('native fail'), null, 0);
                     }, bodyStr, {
@@ -1383,13 +1472,14 @@
 
     function getRecentList() {
         var arr = storageGet(RECENT_KEY, []);
+        if (typeof arr === 'string') arr = safeJsonParse(arr, []);
         return Array.isArray(arr) ? arr : [];
     }
 
     function saveRecentCard(card) {
         if (!card || !card.ytId) return;
         var ytId = String(card.ytId);
-        opened_yt_ids[ytId] = true;
+        if (isSafeKey(ytId)) opened_yt_ids[ytId] = true;
         var title = stripTags(card.title || card.name || MENU_TITLE) || MENU_TITLE;
         var poster = safeHttpUrl(card.img || card.poster || ('https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg'));
         var item = {
@@ -1423,7 +1513,7 @@
         var list = getRecentList();
         for (var i = 0; i < list.length; i++) {
             var id = list[i] && String(list[i].ytId || list[i].id || '');
-            if (id) opened_yt_ids[id] = true;
+            if (isSafeKey(id)) opened_yt_ids[id] = true;
         }
     }
 
@@ -1432,13 +1522,14 @@
         if (card.source === HISTORY_SOURCE) return true;
         if (card._yt_aicinema === true) return true;
         var id = String(card.ytId || card.id || '');
-        if (id && opened_yt_ids[id]) return true;
+        if (isSafeKey(id) && opened_yt_ids[id]) return true;
         return false;
     }
 
     function purgeGlobalFavoriteHistory() {
         try {
             var fav = storageGet('favorite', null);
+            if (typeof fav === 'string') fav = safeJsonParse(fav, null);
             if (!fav || typeof fav !== 'object') return;
             var cards = Array.isArray(fav.card) ? fav.card : [];
             var ownIds = {};
@@ -1446,13 +1537,17 @@
             var i;
             for (i = 0; i < cards.length; i++) {
                 if (cards[i] && (cards[i].source === HISTORY_SOURCE || cards[i]._yt_aicinema === true)) {
-                    ownIds[String(cards[i].id)] = true;
+                    var oid = String(cards[i].id);
+                    if (isSafeKey(oid)) ownIds[oid] = true;
                 }
             }
             var otherKeys = ['book', 'like', 'wath'];
             for (var k = 0; k < otherKeys.length; k++) {
                 var arr = Array.isArray(fav[otherKeys[k]]) ? fav[otherKeys[k]] : [];
-                for (i = 0; i < arr.length; i++) keepIds[String(arr[i])] = true;
+                for (i = 0; i < arr.length; i++) {
+                    var kid = String(arr[i]);
+                    if (isSafeKey(kid)) keepIds[kid] = true;
+                }
             }
             var changed = false;
             var histKeys = ['history', 'viewed', 'continued'];
@@ -1461,14 +1556,17 @@
                 if (!Array.isArray(fav[hk])) continue;
                 var nextArr = [];
                 for (i = 0; i < fav[hk].length; i++) {
-                    if (ownIds[String(fav[hk][i])]) { changed = true; continue; }
+                    var hid = String(fav[hk][i]);
+                    if (isSafeKey(hid) && ownIds[hid]) { changed = true; continue; }
                     nextArr.push(fav[hk][i]);
                 }
                 if (nextArr.length !== fav[hk].length) fav[hk] = nextArr;
             }
             if (changed) {
                 fav.card = cards.filter(function (c) {
-                    return !c || (c.source !== HISTORY_SOURCE && c._yt_aicinema !== true) || keepIds[String(c.id)];
+                    if (!c || (c.source !== HISTORY_SOURCE && c._yt_aicinema !== true)) return true;
+                    var cid = String(c.id);
+                    return isSafeKey(cid) && !!keepIds[cid];
                 });
                 storageSet('favorite', fav);
             }
@@ -1664,6 +1762,8 @@
                 var tag = document.createElement('script');
                 tag.src = 'https://www.youtube.com/iframe_api';
                 tag.async = true;
+                try { tag.referrerPolicy = 'no-referrer'; } catch (erp) {}
+                try { tag.setAttribute('referrerpolicy', 'no-referrer'); } catch (erpa) {}
                 var head = document.head || document.getElementsByTagName('head')[0] || document.documentElement;
                 head.appendChild(tag);
             } catch (ei) {
@@ -1733,7 +1833,7 @@
             var item = src[i];
             if (!item || !item.ytId || !YT_ID_RE.test(item.ytId)) continue;
             var id = String(item.ytId);
-            if (seen[id]) continue;
+            if (!isSafeKey(id) || seen[id]) continue;
             seen[id] = true;
             if (id === chosenId) chosenIdx = out.length;
             var poster = safeHttpUrl(item.img || item.poster || ('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg'));
@@ -2238,7 +2338,9 @@
                 rel: 0,
                 modestbranding: 1,
                 playsinline: 1,
-                enablejsapi: 1
+                enablejsapi: 1,
+                iv_load_policy: 3,
+                disablekb: 1
             };
             if (subCfg.ccLangPref) vars.cc_lang_pref = subCfg.ccLangPref;
 
@@ -2343,6 +2445,7 @@
         try { xhr = new XMLHttpRequest(); } catch (e2) { clearTimeout(timer); return finish(false); }
         try {
             xhr.open('GET', url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
             xhr.timeout = 2500;
         } catch (e3) { clearTimeout(timer); return finish(false); }
         xhr.onreadystatechange = function () {
@@ -2481,7 +2584,7 @@
         var src = (list && list.length) ? list : [video];
         for (var i = 0; i < src.length && playlist.length < 50; i++) {
             var item = buildYoutubePlayItem(src[i]);
-            if (!item || seen[item.id]) continue;
+            if (!item || !isSafeKey(item.id) || seen[item.id]) continue;
             seen[item.id] = true;
             if (item.id === chosen.id) hasChosen = true;
             playlist.push(item);
@@ -3262,7 +3365,7 @@
             },
             field: {
                 name: tr('yt_aic_set_ytdlp_name', 'Сервер yt-dlp (для внешнего плеера)'),
-                description: tr('yt_aic_set_ytdlp_descr', 'Опционально: URL (например http://192.168.1.128:8765), используется только если в Настройки → Плеер выбран внешний плеер')
+                description: tr('yt_aic_set_ytdlp_descr', 'Опционально: URL (например http://192.168.1.x:8765), используется только если в Настройки → Плеер выбран внешний плеер')
             }
         });
         if (!isTvOrAndroid()) {
@@ -3330,6 +3433,10 @@
         getSettingSubtitleLang: getSettingSubtitleLang,
         getSettingFilterMode: getSettingFilterMode,
         isValidHttpUrl: isValidHttpUrl,
+        isSafeKey: isSafeKey,
+        safeJsonParse: safeJsonParse,
+        isPrivateOrLocalHost: isPrivateOrLocalHost,
+        isAllowedHost: isAllowedHost,
         buildYoutubePlayItem: buildYoutubePlayItem,
         playYoutubeNative: playYoutubeNative,
         openCleanYtPlayer: openCleanYtPlayer,
