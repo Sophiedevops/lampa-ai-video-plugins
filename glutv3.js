@@ -4,7 +4,7 @@
     if (window.glutv3_lampa_plugin) return;
     window.glutv3_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '3.0.0';
+    var PLUGIN_VERSION = '3.1.0';
     var SVC_NAME = 'glutv3';
     var MENU_TITLE = 'Glu.tv v3';
     var HISTORY_SOURCE = 'glutv3';
@@ -116,14 +116,28 @@
         '.glu3-yt-frame iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }',
         '.glu3-yt-status { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); padding: 0.7em 1.3em; border-radius: 0.6em; background: rgba(0, 0, 0, 0.78); color: #fff; font-size: 1.35em; font-weight: 600; z-index: 10002; pointer-events: none; text-align: center; }',
         '.glu3-yt-status.is-hidden { display: none; }',
-        '.glu3-yt-hud { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.8em 2.2em 1.6em; background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,0.88)); background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.88)); color: #fff; z-index: 10001; pointer-events: none; -webkit-transition: opacity 0.2s ease; transition: opacity 0.2s ease; }',
+        '.glu3-yt-hud { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.8em 2.2em 1.4em; background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,0.88)); background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,0.88)); color: #fff; z-index: 10001; pointer-events: none; -webkit-transition: opacity 0.2s ease; transition: opacity 0.2s ease; }',
         '.glu3-yt-hud.is-hidden { opacity: 0; }',
+        '.glu3-yt-hud.is-hidden .glu3-yt-hud__controls, .glu3-yt-hud.is-hidden .glu3-yt-hud__bar-hit { pointer-events: none; }',
         '.glu3-yt-hud__title { font-size: 1.45em; font-weight: 600; margin-bottom: 0.35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-        '.glu3-yt-hud__meta { font-size: 1.05em; opacity: 0.88; margin-bottom: 0.55em; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }',
-        '.glu3-yt-hud__bar { position: relative; height: 0.36em; background: rgba(255, 255, 255, 0.24); border-radius: 0.2em; overflow: hidden; }',
+        '.glu3-yt-hud__meta { font-size: 1.05em; opacity: 0.88; margin-bottom: 0.25em; display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; }',
+        '.glu3-yt-hud__bar-hit { pointer-events: auto; padding: 0.7em 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }',
+        '.glu3-yt-hud__bar { position: relative; height: 0.42em; background: rgba(255, 255, 255, 0.24); border-radius: 0.21em; overflow: hidden; }',
         '.glu3-yt-hud__buf { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: rgba(255, 255, 255, 0.42); }',
         '.glu3-yt-hud__pos { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: #ff4d4f; }',
-        '@media screen and (max-width: 768px), (orientation: portrait) { .glu3-watch__player { padding-top: 0; height: 58vh; min-height: 26em; } }',
+        '.glu3-yt-hud__controls { pointer-events: auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 0.65em; margin-top: 0.45em; }',
+        '.glu3-yt-ctrl-btn { min-height: 2.8em; padding: 0.45em 1em; border-radius: 0.55em; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 1.05em; font-weight: 600; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: background 0.15s ease, border-color 0.15s ease; transition: background 0.15s ease, border-color 0.15s ease; }',
+        '.glu3-yt-ctrl-btn:hover, .glu3-yt-ctrl-btn:active { background: rgba(255, 255, 255, 0.3); }',
+        '.glu3-yt-ctrl-btn--play { min-width: 3.4em; background: rgba(255, 255, 255, 0.24); }',
+        '.glu3-yt-ctrl-btn--cc.is-active { background: rgba(255, 77, 79, 0.88); border-color: rgba(255, 255, 255, 0.45); color: #fff; }',
+        '.glu3-yt-ctrl-btn--stop { background: rgba(255, 77, 79, 0.28); border-color: rgba(255, 77, 79, 0.55); }',
+        '.glu3-yt-close { position: absolute; top: 1.1em; left: 1.3em; width: 2.8em; height: 2.8em; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 1.25em; font-weight: 700; line-height: 1; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; z-index: 10003; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: opacity 0.2s ease, background 0.15s ease; transition: opacity 0.2s ease, background 0.15s ease; }',
+        '.glu3-yt-close:hover, .glu3-yt-close:active { background: rgba(255, 77, 79, 0.8); }',
+        '.glu3-yt-close.is-hidden { opacity: 0; pointer-events: none; }',
+        '.glu3-yt-center-btn { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); width: 4.4em; height: 4.4em; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 1.2em; font-weight: 700; line-height: 1; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; z-index: 10003; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: opacity 0.2s ease, background 0.15s ease; transition: opacity 0.2s ease, background 0.15s ease; }',
+        '.glu3-yt-center-btn:hover, .glu3-yt-center-btn:active { background: rgba(0, 0, 0, 0.82); }',
+        '.glu3-yt-center-btn.is-hidden { opacity: 0; pointer-events: none; }',
+        '@media screen and (max-width: 768px), (orientation: portrait) { .glu3-watch__player { padding-top: 0; height: 58vh; min-height: 26em; } .glu3-yt-hud { padding: 1.4em 1.2em 1.1em; } .glu3-yt-ctrl-btn { min-height: 2.7em; padding: 0.4em 0.78em; font-size: 0.96em; } }',
         '@media screen and (max-width: 480px) { .items-line .card--glutv3 { width: 18em; } }'
     ].join('\n');
 
@@ -178,6 +192,10 @@
         glu3_cc_on: { ru: 'Субтитры', uk: 'Субтитри', be: 'Субтытры', en: 'CC' },
         glu3_cc_off: { ru: 'Субтитры: выкл', uk: 'Субтитри: вимк', be: 'Субтытры: выкл', en: 'CC: off' },
         glu3_paused: { ru: 'Пауза', uk: 'Пауза', be: 'Паўза', en: 'Paused' },
+        glu3_stop: { ru: 'Стоп', uk: 'Стоп', be: 'Стоп', en: 'Stop' },
+        glu3_close: { ru: 'Закрыть', uk: 'Закрити', be: 'Закрыць', en: 'Close' },
+        glu3_rewind_15: { ru: '⏪ -15с', uk: '⏪ -15с', be: '⏪ -15с', en: '⏪ -15s' },
+        glu3_forward_15: { ru: '+15с ⏩', uk: '+15с ⏩', be: '+15с ⏩', en: '+15s ⏩' },
         glu3_yt_fallback: { ru: 'Оверлей YouTube недоступен — системный плеер', uk: 'Оверлей YouTube недоступний — системний плеєр', be: 'Оверлей YouTube недаступны — сістэмны плэер', en: 'YouTube overlay unavailable — falling back to native player' },
         glu3_ytdlp_offline: { ru: 'Сервер yt-dlp недоступен — пробуем резервный запуск', uk: 'Сервер yt-dlp недоступний — пробуємо резервний запуск', be: 'Сервер yt-dlp недаступны — спрабуем рэзервовы запуск', en: 'yt-dlp server unreachable — trying fallback' }
     };
@@ -1268,6 +1286,34 @@
         return { playlist: out, index: chosenIdx };
     }
 
+    function addActiveListener(el, type, handler) {
+        if (!el || typeof el.addEventListener !== 'function') return;
+        try {
+            el.addEventListener(type, handler, { passive: false });
+        } catch (e) {
+            try { el.addEventListener(type, handler, false); } catch (e2) {}
+        }
+    }
+
+    function bindTap(el, fn) {
+        if (!el || typeof fn !== 'function') return;
+        var lastTouchTs = 0;
+        addActiveListener(el, 'touchstart', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        });
+        addActiveListener(el, 'touchend', function (e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            lastTouchTs = Date.now();
+            fn(e);
+        });
+        addActiveListener(el, 'click', function (e) {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+            if (Date.now() - lastTouchTs < 450) return;
+            fn(e);
+        });
+    }
+
     function openCleanYtPlayer(video, list) {
         if (!video || !video.ytId || !YT_ID_RE.test(video.ytId)) return;
         saveRecentCard(video);
@@ -1298,6 +1344,20 @@
         statusEl.textContent = tr('glu3_loading', 'Загрузка плеера...');
         overlay.appendChild(statusEl);
 
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'glu3-yt-close';
+        closeBtn.setAttribute('aria-label', tr('glu3_close', 'Закрыть'));
+        closeBtn.textContent = '✕';
+        overlay.appendChild(closeBtn);
+
+        var centerBtn = document.createElement('button');
+        centerBtn.type = 'button';
+        centerBtn.className = 'glu3-yt-center-btn';
+        centerBtn.setAttribute('aria-label', 'Play / Pause');
+        centerBtn.textContent = '▶';
+        overlay.appendChild(centerBtn);
+
         var hudEl = document.createElement('div');
         hudEl.className = 'glu3-yt-hud';
 
@@ -1315,6 +1375,8 @@
         hudMeta.appendChild(metaRight);
         hudEl.appendChild(hudMeta);
 
+        var hudBarHit = document.createElement('div');
+        hudBarHit.className = 'glu3-yt-hud__bar-hit';
         var hudBar = document.createElement('div');
         hudBar.className = 'glu3-yt-hud__bar';
         var hudBuf = document.createElement('div');
@@ -1323,7 +1385,43 @@
         hudPos.className = 'glu3-yt-hud__pos';
         hudBar.appendChild(hudBuf);
         hudBar.appendChild(hudPos);
-        hudEl.appendChild(hudBar);
+        hudBarHit.appendChild(hudBar);
+        hudEl.appendChild(hudBarHit);
+
+        var controlsRow = document.createElement('div');
+        controlsRow.className = 'glu3-yt-hud__controls';
+
+        var rewBtn = document.createElement('button');
+        rewBtn.type = 'button';
+        rewBtn.className = 'glu3-yt-ctrl-btn glu3-yt-ctrl-btn--rew';
+        rewBtn.textContent = tr('glu3_rewind_15', '⏪ -15с');
+        controlsRow.appendChild(rewBtn);
+
+        var playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'glu3-yt-ctrl-btn glu3-yt-ctrl-btn--play';
+        playBtn.textContent = '▶';
+        controlsRow.appendChild(playBtn);
+
+        var fwdBtn = document.createElement('button');
+        fwdBtn.type = 'button';
+        fwdBtn.className = 'glu3-yt-ctrl-btn glu3-yt-ctrl-btn--fwd';
+        fwdBtn.textContent = tr('glu3_forward_15', '+15с ⏩');
+        controlsRow.appendChild(fwdBtn);
+
+        var ccBtn = document.createElement('button');
+        ccBtn.type = 'button';
+        ccBtn.className = 'glu3-yt-ctrl-btn glu3-yt-ctrl-btn--cc is-active';
+        ccBtn.textContent = 'CC';
+        controlsRow.appendChild(ccBtn);
+
+        var stopBtn = document.createElement('button');
+        stopBtn.type = 'button';
+        stopBtn.className = 'glu3-yt-ctrl-btn glu3-yt-ctrl-btn--stop';
+        stopBtn.textContent = '■ ' + tr('glu3_stop', 'Стоп');
+        controlsRow.appendChild(stopBtn);
+
+        hudEl.appendChild(controlsRow);
         overlay.appendChild(hudEl);
 
         var session = {
@@ -1410,6 +1508,23 @@
             metaRight.textContent = parts.join('  ·  ');
         }
 
+        function syncControlsVisibility() {
+            var pausedVisible = (session.state === 2 && !session.prebufRunning);
+            var showChrome = session.hudVisible || pausedVisible;
+            var showCenter = showChrome && !session.prebufRunning;
+            hudEl.className = showChrome ? 'glu3-yt-hud' : 'glu3-yt-hud is-hidden';
+            closeBtn.className = showChrome ? 'glu3-yt-close' : 'glu3-yt-close is-hidden';
+            centerBtn.className = showCenter ? 'glu3-yt-center-btn' : 'glu3-yt-center-btn is-hidden';
+        }
+
+        function updateControlsState() {
+            var icon = session.state === 1 ? '❚❚' : '▶';
+            centerBtn.textContent = icon;
+            playBtn.textContent = icon;
+            ccBtn.className = 'glu3-yt-ctrl-btn glu3-yt-ctrl-btn--cc' + (session.ccEnabled ? ' is-active' : '');
+            syncControlsVisibility();
+        }
+
         function updateHud() {
             if (session.destroyed) return;
             var cur = safeCallPlayerNum(session.player, 'getCurrentTime');
@@ -1422,6 +1537,7 @@
             var pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
             hudPos.style.width = pct.toFixed(2) + '%';
             updateBadgeText();
+            updateControlsState();
         }
 
         function clearHudTimer() {
@@ -1438,14 +1554,13 @@
                 if (session.destroyed) return;
                 if (session.state === 1 && !session.prebufRunning) {
                     session.hudVisible = false;
-                    hudEl.className = 'glu3-yt-hud is-hidden';
+                    syncControlsVisibility();
                 }
             }, 4000);
         }
 
         function showHud(autoHide) {
             session.hudVisible = true;
-            hudEl.className = 'glu3-yt-hud';
             updateHud();
             if (autoHide) scheduleHudHide();
             else clearHudTimer();
@@ -1454,13 +1569,14 @@
         function hideHud() {
             clearHudTimer();
             session.hudVisible = false;
-            hudEl.className = 'glu3-yt-hud is-hidden';
+            syncControlsVisibility();
         }
 
         function startPrebuf() {
             if (session.destroyed || session.prebufStarted || session.prebufDone || session.prebufSec <= 0) return;
             session.prebufStarted = true;
             session.prebufRunning = true;
+            syncControlsVisibility();
             try {
                 if (session.player && typeof session.player.pauseVideo === 'function') {
                     session.player.pauseVideo();
@@ -1576,6 +1692,77 @@
             } catch (e) {}
         }
 
+        bindTap(closeBtn, function () {
+            closeCleanYtOverlay(true);
+        });
+        bindTap(centerBtn, function () {
+            togglePlayPause();
+        });
+        bindTap(rewBtn, function () {
+            seekDelta(-15);
+        });
+        bindTap(playBtn, function () {
+            togglePlayPause();
+        });
+        bindTap(fwdBtn, function () {
+            seekDelta(15);
+        });
+        bindTap(ccBtn, function () {
+            session.ccEnabled = !session.ccEnabled;
+            applyCaptions(session.player, session.lang, session.ccEnabled);
+            showHud(true);
+        });
+        bindTap(stopBtn, function () {
+            closeCleanYtOverlay(true);
+        });
+        bindTap(hudBarHit, function (e) {
+            if (!session.player || session.destroyed) return;
+            var dur = safeCallPlayerNum(session.player, 'getDuration');
+            if (!(dur > 0)) return;
+            var rect = null;
+            try {
+                if (typeof hudBarHit.getBoundingClientRect === 'function') {
+                    rect = hudBarHit.getBoundingClientRect();
+                }
+            } catch (er) {}
+            if (!rect || !(rect.width > 0)) return;
+            var clientX = 0;
+            if (e && e.changedTouches && e.changedTouches[0] && typeof e.changedTouches[0].clientX === 'number') {
+                clientX = e.changedTouches[0].clientX;
+            } else if (e && typeof e.clientX === 'number') {
+                clientX = e.clientX;
+            }
+            var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+            try {
+                if (typeof session.player.seekTo === 'function') {
+                    session.player.seekTo(ratio * dur, true);
+                }
+            } catch (es) {}
+            showHud(true);
+        });
+
+        var lastOverlayTouchTs = 0;
+        function handleBackdropTap(e) {
+            if (session.destroyed) return;
+            if (e && e.target && e.target !== overlay) return;
+            if (!session.hudVisible) {
+                showHud(session.state === 1);
+            } else {
+                togglePlayPause();
+            }
+        }
+        addActiveListener(overlay, 'touchend', function (e) {
+            if (e && e.target && e.target !== overlay) return;
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            lastOverlayTouchTs = Date.now();
+            handleBackdropTap(e);
+        });
+        addActiveListener(overlay, 'click', function (e) {
+            if (e && e.target && e.target !== overlay) return;
+            if (Date.now() - lastOverlayTouchTs < 450) return;
+            handleBackdropTap(e);
+        });
+
         applyCrop();
         session.resizeHandler = function () {
             if (!session.destroyed) applyCrop();
@@ -1585,6 +1772,7 @@
         document.body.appendChild(overlay);
         registerController();
         updateBadgeText();
+        updateControlsState();
 
         session.progressTimer = setInterval(function () {
             if (!session.destroyed && session.player) updateHud();
