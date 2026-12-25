@@ -4,7 +4,7 @@
     if (window.yt_aicinema_lampa_plugin) return;
     window.yt_aicinema_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '2.1.0';
     var SVC_NAME = 'yt_aicinema';
     var MENU_TITLE = 'AI Cinema YT';
     var HISTORY_SOURCE = 'yt_aicinema';
@@ -12,7 +12,9 @@
     var RECENT_LIMIT = 20;
     var DYN_WL_KEY = 'yt_aic_dyn_wl_v1';
     var DYN_WL_LIMIT = 60;
-    var SHELF_CACHE_KEY = 'yt_aic_shelf_cache_v1';
+    var DYN_BL_KEY = 'yt_aic_dyn_bl_v1';
+    var DYN_BL_LIMIT = 120;
+    var SHELF_CACHE_KEY = 'yt_aic_shelf_cache_v3';
     var SHELF_CACHE_LIMIT = 18;
     var SHELF_CACHE_TTL = 6 * 60 * 60 * 1000;
     var META_CACHE_KEY = 'yt_aic_meta_cache_v1';
@@ -20,22 +22,46 @@
     var META_CACHE_TTL = 24 * 60 * 60 * 1000;
 
     var YT_SEARCH_URL = 'https://www.youtube.com/youtubei/v1/search?prettyPrint=false';
+    var YT_BROWSE_URL = 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false';
     var YT_PLAYER_URL = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
+    var CATALOG_URLS = [
+        'https://cdn.jsdelivr.net/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema_catalog.json',
+        'https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema_catalog.json'
+    ];
+    var CATALOG_CACHE_KEY = 'yt_aic_cdn_cat_v1';
+    var CATALOG_CACHE_TTL = 2 * 60 * 60 * 1000;
+    var CATALOG_TIMEOUT_MS = 6000;
     var YT_VIDEO_FILTER_PARAMS = 'EgIQAQ%3D%3D';
     var PROXY_FALLBACKS = [
         'https://api.allorigins.win/raw?url=',
         'https://cors.x2u.in?url='
     ];
+    var WEB_SEARCH_PROXIES = [
+        'https://api.codetabs.com/v1/proxy?quest=',
+        'https://corsproxy.io/?url=',
+        'https://api.allorigins.win/raw?url='
+    ];
+    var WEB_SEARCH_TIMEOUT_MS = 7000;
+    var INVIDIOUS_REGISTRY_URL = 'https://api.invidious.io/instances.json?sort_by=api,health';
+    var INVIDIOUS_SEED_INSTANCES = [
+        'https://yt.chocolatemoo53.com'
+    ];
+    var INVIDIOUS_CACHE_KEY = 'yt_aic_inv_instances_v1';
+    var INVIDIOUS_CACHE_TTL = 6 * 60 * 60 * 1000;
+    var INVIDIOUS_TIMEOUT_MS = 7000;
 
     var TIMEOUT_MS = 15000;
     var CASCADE_TIMEOUT_MS = 4500;
-    var QUEUE_INTERVAL_MS = 1200;
+    var QUEUE_INTERVAL_MS = 500;
     var SCROLL_PAUSE_MS = 500;
     var MAX_PAGES_PER_SHELF = 3;
     var SHELF_BATCH_SIZE = 3;
     var CARDS_PER_PAGE = 20;
 
     var YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+    var UC_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
+    var PL_ID_RE = /^(?:PL|UU|UULF)[A-Za-z0-9_-]{10,64}$/;
+    var CTRL_CHAR_RE = /[\x00-\x1f\x7f-\x9f]+/g;
     var ALLOWED_HOSTS = [
         'youtube.com',
         'www.youtube.com',
@@ -104,8 +130,8 @@
         {
             id: 'shorts_films',
             titleKey: 'yt_aic_s_shorts_films',
-            fallback: 'Короткометражки',
-            minSec: 90,
+            fallback: 'Короткометражки (4.5+ мин)',
+            minSec: 270,
             maxSec: 900,
             queries: ['AI short film', 'AI cinematic short', 'AI animated short', 'AI sci-fi short film']
         },
@@ -115,6 +141,34 @@
             fallback: 'Полные фильмы (10+ мин)',
             minSec: 600,
             queries: ['AI full movie', 'AI feature film', 'AI generated full movie', 'AI movie 10 minutes']
+        },
+        {
+            id: 'music_general',
+            titleKey: 'yt_aic_s_music_general',
+            fallback: 'Музыка',
+            isMusic: true,
+            musicCategory: true,
+            minSec: 150,
+            excludeTechno: true,
+            queries: ['synthwave ai music video cinematic', 'chillout ai generated music video', 'cinematic orchestral ai film music video', 'lofi ai animation music video']
+        },
+        {
+            id: 'music_electronic',
+            titleKey: 'yt_aic_s_music_electronic',
+            fallback: 'Электроника (Deep House / Trance / Techno / Progressive)',
+            isMusic: true,
+            musicCategory: true,
+            minSec: 150,
+            queries: ['deep house ai music video visualizer', 'progressive house melodic techno ai video', 'trance ai generated music video', 'techno ai visual art music video']
+        },
+        {
+            id: 'music_female_vocal_trance',
+            titleKey: 'yt_aic_s_music_female_vocal_trance',
+            fallback: 'Female Vocal Trance',
+            isMusic: true,
+            musicCategory: true,
+            minSec: 150,
+            queries: ['female vocal trance ai music video', 'vocal trance ai animated music video', 'uplifting trance female vocals ai visualizer', 'emotional vocal trance ai cinematic video']
         },
         {
             id: 'scifi',
@@ -129,38 +183,110 @@
             queries: ['AI steampunk film', 'steampunk AI video', 'steampunk AI short film', 'AI steampunk animation']
         },
         {
+            id: 'cyberpunk',
+            titleKey: 'yt_aic_s_cyberpunk',
+            fallback: 'Киберпанк',
+            queries: ['cyberpunk ai film cinematic', 'cyberpunk ai animation neon city', 'cyberpunk ai short film dystopian', 'cyberpunk ai generated cinematic scene']
+        },
+        {
+            id: 'fantasy',
+            titleKey: 'yt_aic_s_fantasy',
+            fallback: 'Фэнтези',
+            queries: ['fantasy ai film cinematic', 'fantasy ai animation epic', 'ai generated fantasy world cinematic', 'fantasy ai short film magic']
+        },
+        {
+            id: 'animation',
+            titleKey: 'yt_aic_s_animation',
+            fallback: 'Анимация',
+            queries: ['3d ai animation short film', '2d ai animation cinematic', 'ai generated animation film', 'stylized ai animation cinematic scene']
+        },
+        {
             id: 'anime',
             titleKey: 'yt_aic_s_anime',
-            fallback: 'Фантастика / Аниме',
+            fallback: 'Аниме',
             queries: ['AI anime film', 'AI anime short', 'AI anime cinematic', 'AI fantasy animation']
         },
         {
-            id: 'music_deephouse',
-            titleKey: 'yt_aic_s_music_deephouse',
-            fallback: 'ИИ-клипы: Deep House',
+            id: 'asmr_visual',
+            titleKey: 'yt_aic_s_asmr_visual',
+            fallback: 'ASMR / Без слов',
             isMusic: true,
-            queries: ['AI deep house music video', 'deep house AI visual', 'AI deep house clip', 'deep house AI generated video']
+            minSec: 150,
+            queries: ['asmr no talking ai visual', 'ai asmr visual relaxing music', 'asmr visual ai animation no voice', 'cinematic asmr ai ambience']
         },
         {
-            id: 'music_trance',
-            titleKey: 'yt_aic_s_music_trance',
-            fallback: 'ИИ-клипы: Trance',
-            isMusic: true,
-            queries: ['AI trance music video', 'trance AI visual', 'AI trance clip', 'uplifting trance AI video']
+            id: 'horror',
+            titleKey: 'yt_aic_s_horror',
+            fallback: 'Ужасы и мистика',
+            queries: ['horror ai film cinematic', 'ai generated horror short film', 'horror ai animation dark atmosphere', 'creepy ai cinematic horror scene']
         },
         {
-            id: 'music_techno',
-            titleKey: 'yt_aic_s_music_techno',
-            fallback: 'ИИ-клипы: Techno',
-            isMusic: true,
-            queries: ['AI techno music video', 'techno AI visual', 'AI techno clip', 'dark techno AI video']
+            id: 'thriller_noir',
+            titleKey: 'yt_aic_s_thriller_noir',
+            fallback: 'Триллер / Нуар',
+            queries: ['film noir ai cinematic', 'thriller ai short film cinematic', 'noir ai animation moody', 'ai generated thriller cinematic scene']
+        },
+        {
+            id: 'drama',
+            titleKey: 'yt_aic_s_drama',
+            fallback: 'Драма',
+            queries: ['drama ai short film cinematic', 'emotional ai film cinematic', 'ai generated drama scene', 'cinematic ai drama storytelling']
+        },
+        {
+            id: 'action',
+            titleKey: 'yt_aic_s_action',
+            fallback: 'Экшен',
+            queries: ['action ai film cinematic', 'ai generated action short film', 'action ai animation cinematic', 'ai cinematic action sequence']
+        },
+        {
+            id: 'historical',
+            titleKey: 'yt_aic_s_historical',
+            fallback: 'Исторические и эпос',
+            queries: ['historical ai film cinematic', 'epic historical ai animation', 'ancient history ai cinematic', 'ai generated epic historical scene']
+        },
+        {
+            id: 'space_doc',
+            titleKey: 'yt_aic_s_space_doc',
+            fallback: 'Космос и документальное',
+            queries: ['space ai documentary cinematic', 'cosmos ai film cinematic', 'ai generated space documentary', 'universe ai cinematic visual']
+        },
+        {
+            id: 'comedy',
+            titleKey: 'yt_aic_s_comedy',
+            fallback: 'Комедия',
+            queries: ['comedy ai animation short', 'funny ai generated film', 'ai comedy cinematic scene', 'humorous ai animation']
+        },
+        {
+            id: 'postapoc',
+            titleKey: 'yt_aic_s_postapoc',
+            fallback: 'Постапокалипсис и катастрофы',
+            queries: ['post apocalyptic ai film cinematic', 'ai generated disaster cinematic', 'post apocalypse ai animation', 'wasteland ai cinematic scene']
+        },
+        {
+            id: 'romance',
+            titleKey: 'yt_aic_s_romance',
+            fallback: 'Романтика и мелодрама',
+            queries: ['romance ai film cinematic', 'ai generated romantic animation', 'romantic ai cinematic scene', 'love story ai animation']
+        },
+        {
+            id: 'adventure_western',
+            titleKey: 'yt_aic_s_adventure_western',
+            fallback: 'Приключения и вестерн',
+            queries: ['adventure ai film cinematic', 'western ai cinematic', 'ai generated adventure animation', 'wild west ai short film']
         }
     ];
 
     var SHORTS_TEXT_RE = /#shorts\b|\byoutube\s+shorts\b|\bshorts\b/i;
     var VERTICAL_ASPECT_RE = /\b9\s*[:x\/]\s*16\b/i;
     var HIDDEN_FILTER_RE = /\bminimal\b|minimal[\s\-_]?(techno|house|deep|tech|dub)|microhouse|минимал/i;
-    var SLOP_RE = /\btutorial\b|how\s+to\s+(make|create|use|generate)|how\s+i\s+made|prompt\s+guide|workflow\b|comfyui\s+tutorial|\breaction\b|\bprank\b|\bcompilation\b|\btiktok\b|топ\s*10|(?:^|[\s.,!?;:\-\(\[])шок(?:$|[\s.,!?;:\-\)\]])|урок|как\s+сделать|гайд\s+по/i;
+    var EXCLUDED_TECHNO_RE = /\b(techno|hard\s*techno|acid\s*techno|melodic\s*techno)\b|техно/i;
+    var SLOP_RE = /\btutorials?\b|how\s+to\s+(make|create|use|generate|build|animate|film|direct|start)|start\s+making\s+ai|beginner\s+friendly|how\s+i\s+made|step[\s\-]+by[\s\-]+step|(?:full|complete|beginner'?s?|ultimate)\s+(?:guide|course|walkthrough)|\bwalkthrough\b|\bmasterclass\b|\bcrash\s+course\b|\bbootcamp\b|\bworkshop\b|\blessons?\b|\bexplained\b|\bbreakdown\b|\bbehind\s+the\s+scenes\b|\bmaking\s+of\b|tips\s+(?:and|&)\s+tricks|prompt(?:s|ing)?\s+(?:guide|tips|tricks|tutorial|engineering)|best\s+ai\s+(?:video\s+)?(?:tools?|generators?|models?)|free\s+ai\s+(?:video\s+)?(?:tool|generator)|ai\s+video\s+generator|\breview\b|\bcomparison\b|\bbenchmark\b|\bworkflow\b|\bcomfyui\b|\bvs\.?\s+(?:runway|sora|kling|pika|luma|veo|hailuo|vidu|seedance|midjourney|gen[\s\-]?[234])\b|\b(cvpr|iccv|eccv|neurips|iclr|icml|aaai|arxiv|conference|symposium|colloquium|keynote|lectures?|seminars?|webinars?|podcasts?|interviews?|panel\s+discussion|\bpanel\b|\bwas\s+a\s+disaster\b|fireside\s+chat|q\s*&\s*a|livestream|live\s+stream|paper\s+(?:review|explained|summary|presentation)|research\s+(?:paper|talk|presentation)|technical\s+paper|two\s+minute\s+papers)\b|\bsiggraph\b.{0,30}\b(?:talk|paper|course|panel|technical|presentation|lecture)\b|\breaction\b|\bprank\b|\bcompilation\b|\btiktok\b|топ\s*10|(?:^|[\s.,!?;:\-\(\[])шок(?:$|[\s.,!?;:\-\)\]])|урок|обучени[еяю]|обучающ|туториал|гайд|инструкци[яи]|пошагов|мастер[\s\-]?класс|вебинар|(?:^|[\s.,!?;:\-\(\[])курс(?:$|[\s.,!?;:\-\)\]])|как\s+(?:сделать|создать|сгенерировать|делать|снять|пользоваться|работать)|(?:^|[\s.,!?;:\-\(\[])обзор(?:$|[\s.,!?;:\-\)\]])|(?:^|[\s.,!?;:\-\(\[])разбор(?:$|[\s.,!?;:\-\)\]])|сравнени[ея]|промпт[ыаов]?|за\s+кадром|бэкстейдж|конференци[яию]|лекци[яию]|(?:^|[\s.,!?;:\-\(\[])доклад(?:$|[\s.,!?;:\-\)\]])|симпозиум|семинар|подкаст|интервью|научн(?:ая|ый|ое|ые|ых)\s+(?:конференци|доклад|стать|работ|семинар)/i;
+    var EDUCATIONAL_CHANNEL_RE = /\b(papers|tutorials?|academy|university|institute|conference|symposium|podcast|explained|reviews?)\b|урок|обучен|конференц|лекци/i;
+    var AI_GENERATOR_RE = /\b(sora|runway(?:\s*ml)?|gen[\-\s]?[234]|kling(?:\s*ai)?|veo\s*[23]?|luma(?:\s*ai)?|dream\s*machine|pika(?:\s*labs)?|hailuo|minimax|vidu(?:\s*ai)?|pixverse|seedance|higgsfield|midjourney|stable\s*diffusion|wan\s*2(?:\.\d)?|suno(?:\s*ai)?|udio|elevenlabs|hedra|genmo|krea(?:\s*ai)?|kaiber|domoai|klingai|runwayapp)\b/i;
+    var AI_CREATION_RE = /\b(ai[\-\s]+generated|generated\s+(?:by|with)\s+ai|made\s+(?:by|with|in|using)\s+ai|created\s+(?:by|with|using)\s+ai|ai[\-\s]+(?:short(?:\s+film)?|film|movie|cinema|animation|animated|music\s+video|visualizer|trailer|sci[\-\s]?fi|horror|fantasy|anime|cyberpunk|steampunk|documentary|asmr)|(?:short|sci[\-\s]?fi|horror|fantasy|cyberpunk|steampunk|animated)\s+ai\s+(?:film|movie|short|cinema|animation|video)|waiff|higgsfield\s+(?:global\s+)?(?:film\s+)?festival|runway\s+ai\s+film\s+festival)\b|сгенерирован[оаы]?\s+(?:ии|нейросет)|создан[оаы]?\s+(?:ии|нейросет)|ии[\-\s]*(?:фильм|кино|анимац|клип|мульт|короткометраж)|нейросет[ьия]\s+(?:фильм|кино|анимац|клип|видео)/i;
+    var AI_CHANNEL_RE = /\b(ai\s+(?:film|films|cinema|movie|movies|studio|studios|art|animation|visuals?|music|short|shorts|creator|labs?)|generative\s+ai|neural\s+cinema)\b|нейросет|ии[\-\s]*(?:кино|фильм|студи|анимац)/i;
+    var AI_TECH_SIG_RE = /(?:^|[\s\n])(?:negative\s+)?prompt\s*:|(?:^|[\s\n])seed\s*:\s*\d+|generated\s+with\s*:|tools?\s+used\s*:/i;
+    var ABOUT_AI_RE = /\b(short\s+film\s+about\s+ai|film\s+about\s+ai|movie\s+about\s+ai|documentary\s+about\s+ai|about\s+artificial\s+intelligence|ai\s+that\s+runs\s+the\s+world|will\s+ai\s+replace|future\s+of\s+ai|ai\s+news|ai\s+update|truth\s+about\s+ai)\b|фильм\s+про\s+ии|фильм\s+об\s+ии|новости\s+ии|будущее\s+ии/i;
     var AI_RELEVANCE_RE = /\b(ai|a\.i\.|sora|runway|kling|pika|luma|midjourney|hailuo|vidu|pixverse|genmo|hedra|veo|gen[\-\s]?3|gen[\-\s]?4|neural|generative|ии|нейросет)/i;
     var FILM_CHANNEL_RE = /\b(film|films|cinema|studio|studios|pictures|animation|visual|visuals|ai|media|fest|festival|arts|production|productions|lab|labs|media)\b|кино|студи|фильм|анимац/i;
 
@@ -207,14 +333,15 @@
         '.card--yt-aic .card__view { padding-bottom: 56.25%; margin-bottom: 0.7em; }',
         '.card--yt-aic .card__img { object-fit: cover; }',
         '.card--yt-aic .card__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; max-height: 2.6em; }',
-        '.card__yt-aic-badge { position: absolute; left: 0.6em; bottom: 0.6em; padding: 0.2em 0.45em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.8); font-size: 0.76em; font-weight: 700; line-height: 1.2; color: #fff; pointer-events: none; z-index: 2; }',
-        '.card__yt-aic-badge--dur { left: auto; right: 0.6em; bottom: 0.6em; }',
-        '.card__yt-aic-badge--wl { left: 0.6em; top: 0.6em; bottom: auto; background: rgba(16, 185, 129, 0.9); }',
-        '.card__yt-aic-badge--hd { left: auto; right: 0.6em; top: 0.6em; bottom: auto; background: rgba(24, 144, 255, 0.9); }',
+        '.card__ytAic-desc { margin-top: 0.28em; font-size: 0.78em; line-height: 1.28; max-height: 2.56em; height: 2.56em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; opacity: 0.72; color: #fff; }',
+        '.card__ytAic-badge { position: absolute; left: 0.6em; bottom: 0.6em; padding: 0.2em 0.45em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.8); font-size: 0.76em; font-weight: 700; line-height: 1.2; color: #fff; pointer-events: none; z-index: 2; }',
+        '.card__ytAic-badge--dur { left: auto; right: 0.6em; bottom: 0.6em; }',
+        '.card__ytAic-badge--wl { left: 0.6em; top: 0.6em; bottom: auto; background: rgba(16, 185, 129, 0.9); }',
+        '.card__ytAic-badge--hd { left: auto; right: 0.6em; top: 0.6em; bottom: auto; background: rgba(24, 144, 255, 0.9); }',
         '.card--yt-aic-tile .card__view { background: rgba(255, 255, 255, 0.09); }',
         '.card--yt-aic-tile .card__img { display: none !important; }',
-        '.card--yt-aic-tile .card__yt-aic-tile-lbl { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); width: 84%; text-align: center; font-size: 1.2em; font-weight: 700; color: #fff; opacity: 0.92; line-height: 1.25; }',
-        '.card--yt-aic-tile .card__yt-aic-tile-sub { display: block; margin-top: 0.3em; font-size: 0.7em; font-weight: 500; opacity: 0.72; }',
+        '.card--yt-aic-tile .card__ytAic-tile-lbl { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); width: 84%; text-align: center; font-size: 1.2em; font-weight: 700; color: #fff; opacity: 0.92; line-height: 1.25; }',
+        '.card--yt-aic-tile .card__ytAic-tile-sub { display: block; margin-top: 0.3em; font-size: 0.7em; font-weight: 500; opacity: 0.72; }',
         '.card--yt-aic-search svg { position: absolute; top: 50%; left: 50%; -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%); width: 3em; height: 3em; opacity: 0.85; }',
         '.yt-aic-watch { padding: 0 1.5em 3em; }',
         '.yt-aic-watch__inner { margin: 0 auto; max-width: 72em; }',
@@ -246,6 +373,7 @@
         '.yt-aic-yt-ctrl-btn:hover, .yt-aic-yt-ctrl-btn:active { background: rgba(255, 255, 255, 0.3); }',
         '.yt-aic-yt-ctrl-btn--play { min-width: 3.4em; background: rgba(255, 255, 255, 0.24); }',
         '.yt-aic-yt-ctrl-btn--cc.is-active { background: rgba(255, 77, 79, 0.88); border-color: rgba(255, 255, 255, 0.45); color: #fff; }',
+        '.yt-aic-yt-ctrl-btn--cc.is-unavailable { opacity: 0.52; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); color: rgba(255, 255, 255, 0.72); }',
         '.yt-aic-yt-ctrl-btn--stop { background: rgba(255, 77, 79, 0.28); border-color: rgba(255, 77, 79, 0.55); }',
         '.yt-aic-yt-close { position: absolute; top: 1.1em; left: 1.3em; width: 2.8em; height: 2.8em; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 1.25em; font-weight: 700; line-height: 1; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; z-index: 10003; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-transition: opacity 0.2s ease, background 0.15s ease; transition: opacity 0.2s ease, background 0.15s ease; }',
         '.yt-aic-yt-close:hover, .yt-aic-yt-close:active { background: rgba(255, 77, 79, 0.8); }',
@@ -258,63 +386,79 @@
     ].join('\n');
 
     var LANG = {
-        yt_aic_title:              { ru: 'AI Cinema YT', uk: 'AI Cinema YT', be: 'AI Cinema YT', en: 'AI Cinema YT' },
-        yt_aic_search:             { ru: 'Поиск', uk: 'Пошук', be: 'Пошук', en: 'Search' },
-        yt_aic_search_hint:        { ru: 'Поиск ИИ-фильмов на YouTube', uk: 'Пошук ШІ-фільмів на YouTube', be: 'Пошук ШІ-фільмаў на YouTube', en: 'Search AI films on YouTube' },
-        yt_aic_search_empty:       { ru: 'Ничего не найдено', uk: 'Нічого не знайдено', be: 'Нічога не знойдзена', en: 'Nothing found' },
-        yt_aic_tile_new:           { ru: 'Новинки', uk: 'Новинки', be: 'Навінкі', en: 'New Releases' },
-        yt_aic_tile_creators:      { ru: 'Авторы / Студии', uk: 'Автори / Студії', be: 'Аўтары / Студыі', en: 'Creators / Studios' },
-        yt_aic_tile_festivals:     { ru: 'Фестивали', uk: 'Фестивалі', be: 'Фестывалі', en: 'Festivals' },
-        yt_aic_tile_genres:        { ru: 'Жанры', uk: 'Жанри', be: 'Жанры', en: 'Genres' },
-        yt_aic_tile_music:         { ru: 'ИИ-клипы', uk: 'ШІ-кліпи', be: 'ШІ-кліпы', en: 'AI Music Videos' },
-        yt_aic_recent:             { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', be: 'Нядаўна прагледзенае', en: 'Recently Watched' },
-        yt_aic_back:               { ru: 'Назад', uk: 'Назад', be: 'Назад', en: 'Back' },
-        yt_aic_audio_hint:         { ru: 'Для смены озвучки или субтитров откройте ⚙ внутри плеера', uk: 'Для зміни озвучки або субтитрів відкрийте ⚙ усередині плеєра', be: 'Для змены агучкі або субтытраў адкрыйце ⚙ унутры плэера', en: 'Open ⚙ inside the player to switch audio or subtitles' },
-        yt_aic_s_festivals:        { ru: 'Фестивали и студии', uk: 'Фестивалі та студії', be: 'Фестывалі і студыі', en: 'Festivals & Studios' },
-        yt_aic_s_top_ai:           { ru: 'Топ ИИ-кино', uk: 'Топ ШІ-кіно', be: 'Топ ШІ-кіно', en: 'Top AI Cinema' },
-        yt_aic_s_new:              { ru: 'Новинки', uk: 'Новинки', be: 'Навінкі', en: 'New Releases' },
-        yt_aic_s_shorts_films:     { ru: 'Короткометражки', uk: 'Короткометражки', be: 'Кароткаметражкі', en: 'Short Films' },
-        yt_aic_s_full_movies:      { ru: 'Полные фильмы (10+ мин)', uk: 'Повні фільми (10+ хв)', be: 'Поўныя фільмы (10+ хв)', en: 'Full Movies (10+ min)' },
-        yt_aic_s_scifi:            { ru: 'Sci-Fi', uk: 'Sci-Fi', be: 'Sci-Fi', en: 'Sci-Fi' },
-        yt_aic_s_steampunk:        { ru: 'Стимпанк', uk: 'Стімпанк', be: 'Стымпанк', en: 'Steampunk' },
-        yt_aic_s_anime:            { ru: 'Фантастика / Аниме', uk: 'Фантастика / Аніме', be: 'Фантастыка / Анімэ', en: 'Fantasy / Anime' },
-        yt_aic_s_music_deephouse:  { ru: 'ИИ-клипы: Deep House', uk: 'ШІ-кліпи: Deep House', be: 'ШІ-кліпы: Deep House', en: 'AI Music: Deep House' },
-        yt_aic_s_music_trance:     { ru: 'ИИ-клипы: Trance', uk: 'ШІ-кліпи: Trance', be: 'ШІ-кліпы: Trance', en: 'AI Music: Trance' },
-        yt_aic_s_music_techno:     { ru: 'ИИ-клипы: Techno', uk: 'ШІ-кліпи: Techno', be: 'ШІ-кліпы: Techno', en: 'AI Music: Techno' },
-        yt_aic_set_filter_name:    { ru: 'Режим отбора', uk: 'Режим відбору', be: 'Рэжым адбору', en: 'Filter Mode' },
-        yt_aic_set_filter_descr:   { ru: 'Строгий: приоритет проверенным студиям и высокому качеству. Широкий: больше результатов', uk: 'Суворий: пріоритет перевіреним студіям і високій якості. Широкий: більше результатів', be: 'Строгі: прыярытэт правераным студыям і высокай якасці. Шырокі: больш вынікаў', en: 'Strict: prioritize trusted studios and high quality. Wide: show more results' },
-        yt_aic_set_filter_strict:  { ru: 'Строгий', uk: 'Суворий', be: 'Строгі', en: 'Strict' },
-        yt_aic_set_filter_wide:    { ru: 'Широкий', uk: 'Широкий', be: 'Шырокі', en: 'Wide' },
-        yt_aic_set_prebuf_name:    { ru: 'Предбуферизация старта', uk: 'Передбуферизація старту', be: 'Перадбуферызацыя старту', en: 'Start Pre-buffer' },
-        yt_aic_set_prebuf_descr:   { ru: 'Сколько секунд буфера накопить перед стартом воспроизведения во встроенном оверлее YouTube', uk: 'Скільки секунд буфера накопичити перед стартом відтворення у вбудованому оверлеї YouTube', be: 'Колькі секунд буфера назапасіць перад стартам прайгравання ва ўбудаваным оверлеі YouTube', en: 'Seconds to buffer ahead before playback starts in clean YouTube overlay' },
-        yt_aic_set_prebuf_0:       { ru: 'Выкл (0 сек)', uk: 'Вимк (0 сек)', be: 'Выкл (0 сек)', en: 'Off (0s)' },
-        yt_aic_set_prebuf_5:       { ru: '5 сек', uk: '5 сек', be: '5 сек', en: '5s' },
-        yt_aic_set_prebuf_8:       { ru: '8 сек', uk: '8 сек', be: '8 сек', en: '8s' },
-        yt_aic_set_sub_name:       { ru: 'Язык субтитров', uk: 'Мова субтитрів', be: 'Мова субтытраў', en: 'Subtitle Language' },
-        yt_aic_set_sub_descr:      { ru: 'Авто: язык интерфейса Lampa (для музыкальных клипов субтитры выключены по умолчанию)', uk: 'Авто: мова інтерфейсу Lampa (для музичних кліпів субтитри вимкнені за замовчуванням)', be: 'Аўта: мова інтэрфейсу Lampa (для музычных кліпаў субтытры выключаны па змаўчанні)', en: 'Auto: follows Lampa UI language (off by default on music videos)' },
-        yt_aic_set_sub_auto:       { ru: 'Авто (язык Lampa)', uk: 'Авто (мова Lampa)', be: 'Аўта (мова Lampa)', en: 'Auto (Lampa language)' },
-        yt_aic_set_sub_ru:         { ru: 'Русский (RU)', uk: 'Російська (RU)', be: 'Руская (RU)', en: 'Russian (RU)' },
-        yt_aic_set_sub_uk:         { ru: 'Украинский (UK)', uk: 'Українська (UK)', be: 'Украінская (UK)', en: 'Ukrainian (UK)' },
-        yt_aic_set_sub_be:         { ru: 'Белорусский (BE)', uk: 'Білоруська (BE)', be: 'Беларуская (BE)', en: 'Belarusian (BE)' },
-        yt_aic_set_sub_en:         { ru: 'Английский (EN)', uk: 'Англійська (EN)', be: 'Англійская (EN)', en: 'English (EN)' },
-        yt_aic_set_sub_off:        { ru: 'Выкл', uk: 'Вимк', be: 'Выкл', en: 'Off' },
-        yt_aic_set_ytdlp_name:     { ru: 'Сервер yt-dlp (для внешнего плеера)', uk: 'Сервер yt-dlp (для зовнішнього плеєра)', be: 'Сервер yt-dlp (для знешняга плэера)', en: 'yt-dlp Server (External Player)' },
-        yt_aic_set_ytdlp_descr:    { ru: 'Опционально: URL (например http://192.168.1.x:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.x:8765), використовується лише якщо в Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.x:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.x:8765), used only when an external player is selected in Settings → Player' },
-        yt_aic_set_proxy_name:     { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', be: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)' },
-        yt_aic_set_proxy_descr:    { ru: 'Используется только в браузере; на Android TV запросы идут напрямую', uk: 'Використовується лише в браузері; на Android TV запити йдуть напряму', be: 'Выкарыстоўваецца толькі ў браўзеры; на Android TV запыты ідуць напрамую', en: 'Used on Desktop Web only; Android TV connects directly' },
-        yt_aic_loading:            { ru: 'Загрузка плеера...', uk: 'Завантаження плеєра...', be: 'Загрузка плэера...', en: 'Loading player...' },
-        yt_aic_buffering:          { ru: 'Буферизация...', uk: 'Буферизація...', be: 'Буферызацыя...', en: 'Buffering...' },
-        yt_aic_sec:                { ru: 'сек', uk: 'сек', be: 'сек', en: 's' },
-        yt_aic_paused:             { ru: 'Пауза', uk: 'Пауза', be: 'Паўза', en: 'Paused' },
-        yt_aic_cc_on:              { ru: 'Субтитры', uk: 'Субтитри', be: 'Субтытры', en: 'CC' },
-        yt_aic_cc_off:             { ru: 'Субтитры: выкл', uk: 'Субтитри: вимк', be: 'Субтытры: выкл', en: 'CC: off' },
-        yt_aic_stop:               { ru: 'Стоп', uk: 'Стоп', be: 'Стоп', en: 'Stop' },
-        yt_aic_close:              { ru: 'Закрыть', uk: 'Закрити', be: 'Закрыць', en: 'Close' },
-        yt_aic_rewind_15:          { ru: '⏪ -15с', uk: '⏪ -15с', be: '⏪ -15с', en: '⏪ -15s' },
-        yt_aic_forward_15:         { ru: '+15с ⏩', uk: '+15с ⏩', be: '+15с ⏩', en: '+15s ⏩' },
-        yt_aic_yt_fallback:        { ru: 'Оверлей YouTube недоступен — системный плеер', uk: 'Оверлей YouTube недоступний — системний плеєр', be: 'Оверлей YouTube недаступны — сістэмны плэер', en: 'YouTube overlay unavailable — falling back to native player' },
-        yt_aic_ytdlp_offline:      { ru: 'Сервер yt-dlp недоступен — пробуем резервный запуск', uk: 'Сервер yt-dlp недоступний — пробуємо резервний запуск', be: 'Сервер yt-dlp недаступны — спрабуем рэзервовы запуск', en: 'yt-dlp server unreachable — trying fallback' },
-        yt_aic_wl_badge:           { ru: 'WL', uk: 'WL', be: 'WL', en: 'WL' }
+        yt_aic_title:                    { ru: 'AI Cinema YT', uk: 'AI Cinema YT', be: 'AI Cinema YT', en: 'AI Cinema YT' },
+        yt_aic_search:                   { ru: 'Поиск', uk: 'Пошук', be: 'Пошук', en: 'Search' },
+        yt_aic_search_hint:              { ru: 'Поиск ИИ-фильмов на YouTube', uk: 'Пошук ШІ-фільмів на YouTube', be: 'Пошук ШІ-фільмаў на YouTube', en: 'Search AI films on YouTube' },
+        yt_aic_search_empty:             { ru: 'Ничего не найдено', uk: 'Нічого не знайдено', be: 'Нічога не знойдзена', en: 'Nothing found' },
+        yt_aic_tile_new:                 { ru: 'Новинки', uk: 'Новинки', be: 'Навінкі', en: 'New Releases' },
+        yt_aic_tile_creators:            { ru: 'Авторы / Студии', uk: 'Автори / Студії', be: 'Аўтары / Студыі', en: 'Creators / Studios' },
+        yt_aic_tile_festivals:           { ru: 'Фестивали', uk: 'Фестивалі', be: 'Фестывалі', en: 'Festivals' },
+        yt_aic_tile_genres:              { ru: 'Жанры', uk: 'Жанри', be: 'Жанры', en: 'Genres' },
+        yt_aic_tile_music:               { ru: 'Музыка', uk: 'Музика', be: 'Музыка', en: 'Music' },
+        yt_aic_recent:                   { ru: 'Недавно просмотренное', uk: 'Нещодавно переглянуте', be: 'Нядаўна прагледзенае', en: 'Recently Watched' },
+        yt_aic_back:                     { ru: 'Назад', uk: 'Назад', be: 'Назад', en: 'Back' },
+        yt_aic_audio_hint:               { ru: 'Для смены озвучки или субтитров откройте ⚙ внутри плеера', uk: 'Для зміни озвучки або субтитрів відкрийте ⚙ усередині плеєра', be: 'Для змены агучкі або субтытраў адкрыйце ⚙ унутры плэера', en: 'Open ⚙ inside the player to switch audio or subtitles' },
+        yt_aic_s_festivals:              { ru: 'Фестивали и студии', uk: 'Фестивалі та студії', be: 'Фестывалі і студыі', en: 'Festivals & Studios' },
+        yt_aic_s_top_ai:                 { ru: 'Топ ИИ-кино', uk: 'Топ ШІ-кіно', be: 'Топ ШІ-кіно', en: 'Top AI Cinema' },
+        yt_aic_s_new:                    { ru: 'Новинки', uk: 'Новинки', be: 'Навінкі', en: 'New Releases' },
+        yt_aic_s_shorts_films:           { ru: 'Короткометражки (4.5+ мин)', uk: 'Короткометражки (4.5+ хв)', be: 'Кароткаметражкі (4.5+ хв)', en: 'Short Films (4.5+ min)' },
+        yt_aic_s_full_movies:            { ru: 'Полные фильмы (10+ мин)', uk: 'Повні фільми (10+ хв)', be: 'Поўныя фільмы (10+ хв)', en: 'Full Movies (10+ min)' },
+        yt_aic_s_music_general:          { ru: 'Музыка', uk: 'Музика', be: 'Музыка', en: 'Music' },
+        yt_aic_s_music_electronic:       { ru: 'Электроника (Deep House / Trance / Techno / Progressive)', uk: 'Електроніка (Deep House / Trance / Techno / Progressive)', be: 'Электроніка (Deep House / Trance / Techno / Progressive)', en: 'Electronic (Deep House / Trance / Techno / Progressive)' },
+        yt_aic_s_music_female_vocal_trance: { ru: 'Female Vocal Trance', uk: 'Female Vocal Trance', be: 'Female Vocal Trance', en: 'Female Vocal Trance' },
+        yt_aic_s_scifi:                  { ru: 'Sci-Fi', uk: 'Sci-Fi', be: 'Sci-Fi', en: 'Sci-Fi' },
+        yt_aic_s_steampunk:              { ru: 'Стимпанк', uk: 'Стімпанк', be: 'Стымпанк', en: 'Steampunk' },
+        yt_aic_s_cyberpunk:              { ru: 'Киберпанк', uk: 'Кіберпанк', be: 'Кіберпанк', en: 'Cyberpunk' },
+        yt_aic_s_fantasy:                { ru: 'Фэнтези', uk: 'Фентезі', be: 'Фэнтэзі', en: 'Fantasy' },
+        yt_aic_s_animation:              { ru: 'Анимация', uk: 'Анімація', be: 'Анімацыя', en: 'Animation' },
+        yt_aic_s_anime:                  { ru: 'Аниме', uk: 'Аніме', be: 'Анімэ', en: 'Anime' },
+        yt_aic_s_asmr_visual:            { ru: 'ASMR / Без слов', uk: 'ASMR / Без слів', be: 'ASMR / Без слоў', en: 'ASMR / No Talking' },
+        yt_aic_s_horror:                 { ru: 'Ужасы и мистика', uk: 'Жахи та містика', be: 'Жахі і містыка', en: 'Horror & Mystery' },
+        yt_aic_s_thriller_noir:          { ru: 'Триллер / Нуар', uk: 'Трилер / Нуар', be: 'Трылер / Нуар', en: 'Thriller / Noir' },
+        yt_aic_s_drama:                  { ru: 'Драма', uk: 'Драма', be: 'Драма', en: 'Drama' },
+        yt_aic_s_action:                 { ru: 'Экшен', uk: 'Екшен', be: 'Экшэн', en: 'Action' },
+        yt_aic_s_historical:             { ru: 'Исторические и эпос', uk: 'Історичні та епос', be: 'Гістарычныя і эпас', en: 'Historical & Epic' },
+        yt_aic_s_space_doc:              { ru: 'Космос и документальное', uk: 'Космос та документальне', be: 'Космас і дакументальнае', en: 'Space & Documentary' },
+        yt_aic_s_comedy:                 { ru: 'Комедия', uk: 'Комедія', be: 'Камедыя', en: 'Comedy' },
+        yt_aic_s_postapoc:               { ru: 'Постапокалипсис и катастрофы', uk: 'Постапокаліпсис і катастрофи', be: 'Постапакаліпсіс і катастрофы', en: 'Post-Apocalyptic & Disaster' },
+        yt_aic_s_romance:                { ru: 'Романтика и мелодрама', uk: 'Романтика і мелодрама', be: 'Рамантыка і меладрама', en: 'Romance & Melodrama' },
+        yt_aic_s_adventure_western:      { ru: 'Приключения и вестерн', uk: 'Пригоди та вестерн', be: 'Прыгоды і вестэрн', en: 'Adventure & Western' },
+        yt_aic_set_filter_name:          { ru: 'Режим отбора', uk: 'Режим відбору', be: 'Рэжым адбору', en: 'Filter Mode' },
+        yt_aic_set_filter_descr:         { ru: 'Строгий: приоритет проверенным студиям и высокому качеству. Широкий: больше результатов', uk: 'Суворий: пріоритет перевіреним студіям і високій якості. Широкий: більше результатів', be: 'Строгі: прыярытэт правераным студыям і высокай якасці. Шырокі: больш вынікаў', en: 'Strict: prioritize trusted studios and high quality. Wide: show more results' },
+        yt_aic_set_filter_strict:        { ru: 'Строгий', uk: 'Суворий', be: 'Строгі', en: 'Strict' },
+        yt_aic_set_filter_wide:          { ru: 'Широкий', uk: 'Широкий', be: 'Шырокі', en: 'Wide' },
+        yt_aic_set_prebuf_name:          { ru: 'Предбуферизация старта', uk: 'Передбуферизація старту', be: 'Перадбуферызацыя старту', en: 'Start Pre-buffer' },
+        yt_aic_set_prebuf_descr:         { ru: 'Сколько секунд буфера накопить перед стартом воспроизведения во встроенном оверлее YouTube', uk: 'Скільки секунд буфера накопичити перед стартом відтворення у вбудованому оверлеї YouTube', be: 'Колькі секунд буфера назапасіць перад стартам прайгравання ва ўбудаваным оверлеі YouTube', en: 'Seconds to buffer ahead before playback starts in clean YouTube overlay' },
+        yt_aic_set_prebuf_0:             { ru: 'Выкл (0 сек)', uk: 'Вимк (0 сек)', be: 'Выкл (0 сек)', en: 'Off (0s)' },
+        yt_aic_set_prebuf_5:             { ru: '5 сек', uk: '5 сек', be: '5 сек', en: '5s' },
+        yt_aic_set_prebuf_8:             { ru: '8 сек', uk: '8 сек', be: '8 сек', en: '8s' },
+        yt_aic_set_sub_name:             { ru: 'Язык субтитров', uk: 'Мова субтитрів', be: 'Мова субтытраў', en: 'Subtitle Language' },
+        yt_aic_set_sub_descr:            { ru: 'Авто: язык интерфейса Lampa (для музыкальных клипов субтитры выключены по умолчанию)', uk: 'Авто: мова інтерфейсу Lampa (для музичних кліпів субтитри вимкнені за замовчуванням)', be: 'Аўта: мова інтэрфейсу Lampa (для музычных кліпаў субтытры выключаны па змаўчанні)', en: 'Auto: follows Lampa UI language (off by default on music videos)' },
+        yt_aic_set_sub_auto:             { ru: 'Авто (язык Lampa)', uk: 'Авто (мова Lampa)', be: 'Аўта (мова Lampa)', en: 'Auto (Lampa language)' },
+        yt_aic_set_sub_ru:               { ru: 'Русский (RU)', uk: 'Російська (RU)', be: 'Руская (RU)', en: 'Russian (RU)' },
+        yt_aic_set_sub_uk:               { ru: 'Украинский (UK)', uk: 'Українська (UK)', be: 'Украінская (UK)', en: 'Ukrainian (UK)' },
+        yt_aic_set_sub_be:               { ru: 'Белорусский (BE)', uk: 'Білоруська (BE)', be: 'Беларуская (BE)', en: 'Belarusian (BE)' },
+        yt_aic_set_sub_en:               { ru: 'Английский (EN)', uk: 'Англійська (EN)', be: 'Англійская (EN)', en: 'English (EN)' },
+        yt_aic_set_sub_off:              { ru: 'Выкл', uk: 'Вимк', be: 'Выкл', en: 'Off' },
+        yt_aic_set_ytdlp_name:           { ru: 'Сервер yt-dlp (для внешнего плеера)', uk: 'Сервер yt-dlp (для зовнішнього плеєра)', be: 'Сервер yt-dlp (для знешняга плэера)', en: 'yt-dlp Server (External Player)' },
+        yt_aic_set_ytdlp_descr:          { ru: 'Опционально: URL (например http://192.168.1.x:8765), используется только если в Настройки → Плеер выбран внешний плеер', uk: 'Опціонально: URL (наприклад http://192.168.1.x:8765), використовується лише якщо в Налаштування → Плеєр обрано зовнішній плеєр', be: 'Апцыянальна: URL (напрыклад http://192.168.1.x:8765), выкарыстоўваецца толькі калі ў Налады → Плэер абраны знешні плэер', en: 'Optional URL (e.g. http://192.168.1.x:8765), used only when an external player is selected in Settings → Player' },
+        yt_aic_set_proxy_name:           { ru: 'CORS-прокси (для Web)', uk: 'CORS-проксі (для Web)', be: 'CORS-проксі (для Web)', en: 'CORS Proxy (Desktop Web)' },
+        yt_aic_set_proxy_descr:          { ru: 'Используется только в браузере; на Android TV запросы идут напрямую', uk: 'Використовується лише в браузері; на Android TV запити йдуть напряму', be: 'Выкарыстоўваецца толькі ў браўзеры; на Android TV запыты ідуць напрамую', en: 'Used on Desktop Web only; Android TV connects directly' },
+        yt_aic_loading:                  { ru: 'Загрузка плеера...', uk: 'Завантаження плеєра...', be: 'Загрузка плэера...', en: 'Loading player...' },
+        yt_aic_buffering:                { ru: 'Буферизация...', uk: 'Буферизація...', be: 'Буферызацыя...', en: 'Buffering...' },
+        yt_aic_sec:                      { ru: 'сек', uk: 'сек', be: 'сек', en: 's' },
+        yt_aic_paused:                   { ru: 'Пауза', uk: 'Пауза', be: 'Паўза', en: 'Paused' },
+        yt_aic_cc_on:                    { ru: 'CC', uk: 'CC', be: 'CC', en: 'CC' },
+        yt_aic_cc_off:                   { ru: 'CC: выкл', uk: 'CC: вимк', be: 'CC: выкл', en: 'CC: off' },
+        yt_aic_cc_unavail:               { ru: 'CC: —', uk: 'CC: —', be: 'CC: —', en: 'CC: —' },
+        yt_aic_cc_neutral:               { ru: 'CC', uk: 'CC', be: 'CC', en: 'CC' },
+        yt_aic_stop:                     { ru: 'Стоп', uk: 'Стоп', be: 'Стоп', en: 'Stop' },
+        yt_aic_close:                    { ru: 'Закрыть', uk: 'Закрити', be: 'Закрыць', en: 'Close' },
+        yt_aic_rewind_15:                { ru: '⏪ -15с', uk: '⏪ -15с', be: '⏪ -15с', en: '⏪ -15s' },
+        yt_aic_forward_15:               { ru: '+15с ⏩', uk: '+15с ⏩', be: '+15с ⏩', en: '+15s ⏩' },
+        yt_aic_yt_fallback:              { ru: 'Оверлей YouTube недоступен — системный плеер', uk: 'Оверлей YouTube недоступний — системний плеєр', be: 'Оверлей YouTube недаступны — сістэмны плэер', en: 'YouTube overlay unavailable — falling back to native player' },
+        yt_aic_ytdlp_offline:            { ru: 'Сервер yt-dlp недоступен — пробуем резервный запуск', uk: 'Сервер yt-dlp недоступний — пробуємо резервний запуск', be: 'Сервер yt-dlp недаступны — спрабуем рэзервовы запуск', en: 'yt-dlp server unreachable — trying fallback' },
+        yt_aic_wl_badge:                 { ru: 'WL', uk: 'WL', be: 'WL', en: 'WL' }
     };
 
     var api_queue = [];
@@ -325,12 +469,22 @@
     var mem_shelf_cache = {};
     var mem_meta_cache = {};
     var dyn_wl_mem = null;
+    var dyn_bl_mem = null;
+    var cdn_catalog_mem = null;
+    var cdn_catalog_ts = 0;
+    var cdn_catalog_inflight = false;
+    var cdn_catalog_cbs = [];
+    var cdn_trusted_channels = {};
     var opened_yt_ids = {};
     var card_modules = null;
     var play_lock_until = 0;
     var yt_api_state = 'idle';
     var yt_api_cbs = [];
     var yt_api_timer = null;
+    var inv_instances_mem = null;
+    var inv_instances_ts = 0;
+    var inv_fetch_inflight = false;
+    var inv_fetch_cbs = [];
     var yt_api_poll = null;
     var yt_overlay_seq = 0;
     var active_yt_overlay = null;
@@ -480,7 +634,11 @@
     }
 
     function isAllowedHost(url) {
-        var host = hostFromUrl(url);
+        var safe = safeHttpUrl(url);
+        if (!safe) return false;
+        var auth = /^https?:\/\/([^\/?#]+)/i.exec(safe);
+        if (!auth || auth[1].indexOf('@') !== -1) return false;
+        var host = hostFromUrl(safe);
         if (!host) return false;
         if (isPrivateOrLocalHost(host)) return false;
         for (var i = 0; i < ALLOWED_HOSTS.length; i++) {
@@ -489,6 +647,16 @@
             if (host.length > d.length + 1 && host.substring(host.length - d.length - 1) === '.' + d) return true;
         }
         return false;
+    }
+
+    function sanitizeInvidiousOrigin(uri) {
+        if (typeof uri !== 'string') return '';
+        var s = trimStr(uri);
+        var auth = /^https:\/\/([^\/?#]+)/i.exec(s);
+        if (!auth || !auth[1] || auth[1].indexOf('@') !== -1) return '';
+        var host = hostFromUrl(s);
+        if (!host || host.indexOf('.') === -1 || isPrivateOrLocalHost(host)) return '';
+        return 'https://' + auth[1].toLowerCase();
     }
 
     function isTvOrAndroid() {
@@ -742,8 +910,14 @@
         return HIDDEN_FILTER_RE.test(blob);
     }
 
+    function isExcludedTechno(item) {
+        if (!item) return false;
+        var blob = String(item.title || '') + ' ' + String(item.channel || '') + ' ' + String(item.desc || '');
+        return EXCLUDED_TECHNO_RE.test(blob);
+    }
+
     function uppercaseRatio(text) {
-        var s = String(text || '');
+        var s = String(text || '').replace(/\b(AI|ASMR|4K|8K|HD|UHD|CGI|POV|OST|HQ)\b/g, '');
         var letters = 0;
         var upper = 0;
         for (var i = 0; i < s.length; i++) {
@@ -762,7 +936,37 @@
         var title = String(item.title || '');
         var blob = title + ' ' + String(item.desc || '');
         if (SLOP_RE.test(blob)) return true;
+        if (EDUCATIONAL_CHANNEL_RE.test(String(item.channel || ''))) return true;
+        if (ABOUT_AI_RE.test(blob) && !AI_GENERATOR_RE.test(blob + ' ' + String(item.channel || ''))) return true;
         if (uppercaseRatio(title) > 0.45) return true;
+        return false;
+    }
+
+    function isTrustedCdnChannel(item) {
+        if (!item || !item.channelId) return false;
+        var cid = String(item.channelId);
+        return isSafeKey(cid) && !!cdn_trusted_channels[cid];
+    }
+
+    function cleanDescText(raw, maxLen) {
+        var lim = maxLen || 140;
+        var s = stripTags(String(raw == null ? '' : raw)).replace(CTRL_CHAR_RE, ' ').replace(/\s+/g, ' ');
+        s = trimStr(s);
+        if (s.length > lim) s = trimStr(s.substring(0, lim - 1)) + '…';
+        return s;
+    }
+
+    function hasStrongAiProvenance(item) {
+        if (!item) return false;
+        var titleDesc = String(item.title || '') + ' ' + String(item.desc || '');
+        var ch = String(item.channel || '') + ' ' + String(item.channelHandle || '');
+        var allBlob = titleDesc + ' ' + ch;
+        if (AI_GENERATOR_RE.test(allBlob)) return true;
+        if (AI_CREATION_RE.test(titleDesc)) return true;
+        if (AI_TECH_SIG_RE.test(titleDesc)) return true;
+        if (AI_CHANNEL_RE.test(ch)) return true;
+        if (isTrustedCdnChannel(item)) return true;
+        if (isCuratedWhitelistChannel(item)) return true;
         return false;
     }
 
@@ -818,6 +1022,77 @@
         saveDynamicWhitelist();
     }
 
+    function isStaticWhitelistChannel(item) {
+        if (!item) return false;
+        var ch = String(item.channel || '').toLowerCase();
+        var handle = String(item.channelHandle || '').toLowerCase();
+        var i;
+        for (i = 0; i < WL_STUDIOS.length; i++) {
+            var st = WL_STUDIOS[i];
+            var sn = st.name.toLowerCase();
+            var sh = st.handle.toLowerCase();
+            if (ch && ch.indexOf(sn) !== -1) return true;
+            if (handle && handle.indexOf(sh) !== -1) return true;
+            if (ch && sh.length > 2 && ch.indexOf(sh.substring(1)) !== -1) return true;
+        }
+        return false;
+    }
+
+    function getDynamicBlacklist() {
+        if (dyn_bl_mem) return dyn_bl_mem;
+        var raw = storageGet(DYN_BL_KEY, null);
+        if (typeof raw === 'string') raw = safeJsonParse(raw, null);
+        if (raw && typeof raw === 'object') dyn_bl_mem = raw;
+        else dyn_bl_mem = {};
+        return dyn_bl_mem;
+    }
+
+    function saveDynamicBlacklist() {
+        var map = getDynamicBlacklist();
+        var keys = [];
+        for (var k in map) {
+            if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(map, k)) keys.push(k);
+        }
+        if (keys.length > DYN_BL_LIMIT) {
+            keys.sort(function (a, b) {
+                return (map[b].ts || 0) - (map[a].ts || 0);
+            });
+            var trimmed = {};
+            for (var i = 0; i < DYN_BL_LIMIT; i++) {
+                if (isSafeKey(keys[i])) trimmed[keys[i]] = map[keys[i]];
+            }
+            dyn_bl_mem = trimmed;
+            map = trimmed;
+        }
+        storageSet(DYN_BL_KEY, map);
+    }
+
+    function recordDynamicBlacklistHit(item) {
+        if (!item || isStaticWhitelistChannel(item)) return;
+        var key = channelKeyOf(item);
+        if (!isSafeKey(key)) return;
+        var map = getDynamicBlacklist();
+        var entry = map[key] || { hits: 0, ids: {}, ts: 0, name: item.channel || '' };
+        if (!entry.ids || typeof entry.ids !== 'object') entry.ids = {};
+        var id = String(item.ytId || item.id || '');
+        if (isSafeKey(id) && !entry.ids[id]) {
+            entry.ids[id] = 1;
+            entry.hits = (entry.hits || 0) + 1;
+        }
+        entry.ts = Date.now();
+        entry.name = item.channel || entry.name || '';
+        map[key] = entry;
+        saveDynamicBlacklist();
+    }
+
+    function isDynamicBlacklistedChannel(item) {
+        if (!item || isStaticWhitelistChannel(item)) return false;
+        var key = channelKeyOf(item);
+        if (!isSafeKey(key)) return false;
+        var map = getDynamicBlacklist();
+        return !!(map[key] && (map[key].hits || 0) >= 2);
+    }
+
     function isCuratedWhitelistChannel(item) {
         if (!item) return false;
         var ch = String(item.channel || '').toLowerCase();
@@ -852,6 +1127,10 @@
         var len = parseInt(item.lengthSeconds, 10) || 0;
         var score = 0;
 
+        var minSec = parseInt(sDef.minSec, 10) || 0;
+        if (minSec > 0 && len > 0 && len < minSec) {
+            return 0;
+        }
         if (sDef.id === 'full_movies' && len > 0 && len < 600) {
             return 0;
         }
@@ -862,10 +1141,17 @@
             else if (len === 0) durScore = 8;
             else durScore = 0;
         } else if (sDef.id === 'shorts_films') {
-            if (len >= 90 && len <= 900) durScore = 20;
+            if (len >= 270 && len <= 900) durScore = 20;
             else if (len > 900 && len <= 1800) durScore = 12;
             else if (len > 1800) durScore = 4;
-            else durScore = 8;
+            else if (len === 0) durScore = 8;
+            else durScore = 0;
+        } else if (sDef.isMusic) {
+            if (len >= 150 && len <= 1800) durScore = 20;
+            else if (len > 1800 && len <= 3600) durScore = 12;
+            else if (len > 3600) durScore = 4;
+            else if (len === 0) durScore = 8;
+            else durScore = 0;
         } else {
             if (len >= 120 && len <= 1800) durScore = 20;
             else if ((len >= 90 && len < 120) || (len > 1800 && len <= 3600)) durScore = 12;
@@ -979,17 +1265,34 @@
         var mode = o.mode || getSettingFilterMode();
         var threshold = mode === 'wide' ? 45 : 60;
         var isMusicShelf = !!(sDef.isMusic || o.isMusic);
+        var excludeTechno = !!(sDef.excludeTechno || o.excludeTechno);
+        var minSec = parseInt(sDef.minSec, 10) || 0;
         var passed = [];
 
         for (var i = 0; i < (items || []).length; i++) {
             var item = items[i];
             if (!item) continue;
             if (isShortItem(item._raw || item, item)) continue;
-            if (isMusicShelf && isHiddenMinimalBlocked(item)) continue;
-            if (isSlopOrTutorial(item)) continue;
+            if (minSec > 0 && item.lengthSeconds > 0 && item.lengthSeconds < minSec) continue;
             if (sDef.id === 'full_movies' && item.lengthSeconds > 0 && item.lengthSeconds < 600) continue;
+            if (isMusicShelf && isHiddenMinimalBlocked(item)) continue;
+            if (excludeTechno && isExcludedTechno(item)) continue;
+            if (isDynamicBlacklistedChannel(item)) continue;
+            if (isSlopOrTutorial(item)) {
+                recordDynamicBlacklistHit(item);
+                continue;
+            }
+            if (!o.trustedSource) {
+                if (mode !== 'wide') {
+                    if (!hasStrongAiProvenance(item)) continue;
+                } else {
+                    var tdBlob = String(item.title || '') + ' ' + String(item.desc || '');
+                    if (!hasStrongAiProvenance(item) && !AI_RELEVANCE_RE.test(tdBlob)) continue;
+                }
+            }
 
             var sc = scoreCandidate(item, sDef);
+            if (o.trustedSource && sc < threshold) sc = threshold;
             if (sc < threshold) continue;
 
             var card = {};
@@ -1052,6 +1355,7 @@
                 lengthText: c.lengthText || '',
                 viewCount: c.viewCount || 0,
                 publishedText: c.publishedText || '',
+                desc: cleanDescText(c.desc || '', 140),
                 isHd: !!c.isHd,
                 hasCaptions: !!c.hasCaptions,
                 isWl: !!c.isWl,
@@ -1177,6 +1481,94 @@
         xhr.onerror = function () { finish(new Error('network'), null, 0); };
         xhr.ontimeout = function () { finish(new Error('timeout'), null, 0); };
         try { xhr.send(bodyStr); } catch (e3) { finish(e3, null, 0); }
+    }
+
+    function xhrGetText(url, timeoutMs, cb) {
+        var xhr;
+        var done = false;
+        function finish(err, text, status) {
+            if (done) return;
+            done = true;
+            cb(err, text, status || 0);
+        }
+        try { xhr = new XMLHttpRequest(); } catch (e) { return finish(e, null, 0); }
+        try {
+            xhr.open('GET', url, true);
+            try { xhr.withCredentials = false; } catch (ewc) {}
+            xhr.timeout = timeoutMs || WEB_SEARCH_TIMEOUT_MS;
+        } catch (e2) { return finish(e2, null, 0); }
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4) return;
+            if (xhr.status >= 200 && xhr.status < 300) {
+                finish(null, xhr.responseText || '', xhr.status);
+            } else {
+                finish(new Error('HTTP ' + xhr.status), null, xhr.status);
+            }
+        };
+        xhr.onerror = function () { finish(new Error('network'), null, 0); };
+        xhr.ontimeout = function () { finish(new Error('timeout'), null, 0); };
+        try { xhr.send(null); } catch (e3) { finish(e3, null, 0); }
+    }
+
+    function extractYtInitialData(html) {
+        if (!html || typeof html !== 'string') return null;
+        var markers = [
+            /var\s+ytInitialData\s*=/g,
+            /window\s*\[\s*"ytInitialData"\s*\]\s*=/g,
+            /window\s*\[\s*'ytInitialData'\s*\]\s*=/g,
+            /\bytInitialData\s*=/g
+        ];
+        var start = -1;
+        var p, m;
+        for (p = 0; p < markers.length; p++) {
+            markers[p].lastIndex = 0;
+            while ((m = markers[p].exec(html)) !== null) {
+                var pos = m.index + m[0].length;
+                while (pos < html.length && /\s/.test(html.charAt(pos))) pos++;
+                if (pos < html.length && html.charAt(pos) === '{') {
+                    start = pos;
+                    break;
+                }
+            }
+            if (start !== -1) break;
+        }
+        if (start === -1) return null;
+
+        var inStr = false;
+        var quote = '';
+        var escaped = false;
+        var depth = 0;
+        var end = -1;
+        for (var i = start; i < html.length; i++) {
+            var ch = html.charAt(i);
+            if (inStr) {
+                if (escaped) {
+                    escaped = false;
+                } else if (ch === '\\') {
+                    escaped = true;
+                } else if (ch === quote) {
+                    inStr = false;
+                    quote = '';
+                }
+            } else {
+                if (ch === '"' || ch === "'") {
+                    inStr = true;
+                    quote = ch;
+                } else if (ch === '{') {
+                    depth++;
+                } else if (ch === '}') {
+                    depth--;
+                    if (depth === 0) {
+                        end = i;
+                        break;
+                    }
+                }
+            }
+        }
+        if (end === -1) return null;
+        var jsonStr = html.substring(start, end + 1);
+        var parsed = safeJsonParse(jsonStr, null);
+        return (parsed && typeof parsed === 'object') ? parsed : null;
     }
 
     function buildProxyUrl(base, target) {
@@ -1383,7 +1775,254 @@
         return { items: items, continuation: continuation };
     }
 
-    function ytSearchPage(query, continuation, callback) {
+    function getInvidiousInstances(callback) {
+        var now = Date.now();
+        if (inv_instances_mem && inv_instances_mem.length && (now - inv_instances_ts) < INVIDIOUS_CACHE_TTL) {
+            return callback(inv_instances_mem.slice());
+        }
+
+        var cached = storageGet(INVIDIOUS_CACHE_KEY, null);
+        if (typeof cached === 'string') cached = safeJsonParse(cached, null);
+        if (cached && typeof cached === 'object' && cached.ts && (now - cached.ts) < INVIDIOUS_CACHE_TTL && Array.isArray(cached.list)) {
+            var validCached = [];
+            var seenCached = {};
+            for (var ci = 0; ci < cached.list.length; ci++) {
+                var cu = sanitizeInvidiousOrigin(cached.list[ci]);
+                if (cu && isSafeKey(cu) && !seenCached[cu]) {
+                    seenCached[cu] = true;
+                    validCached.push(cu);
+                }
+            }
+            if (validCached.length) {
+                inv_instances_mem = validCached;
+                inv_instances_ts = cached.ts;
+                return callback(validCached.slice());
+            }
+        }
+
+        inv_fetch_cbs.push(callback);
+        if (inv_fetch_inflight) return;
+        inv_fetch_inflight = true;
+
+        xhrGetText(INVIDIOUS_REGISTRY_URL, INVIDIOUS_TIMEOUT_MS, function (err, text) {
+            var live = [];
+            var seen = {};
+            var registryOk = false;
+
+            if (!err && text) {
+                var arr = safeJsonParse(text, null);
+                if (Array.isArray(arr)) {
+                    for (var i = 0; i < arr.length && live.length < 6; i++) {
+                        var entry = arr[i];
+                        if (!Array.isArray(entry) || entry.length < 2 || !entry[1] || typeof entry[1] !== 'object') continue;
+                        if (!entry[1].api || entry[1].type !== 'https') continue;
+                        var origin = sanitizeInvidiousOrigin(entry[1].uri);
+                        if (origin && isSafeKey(origin) && !seen[origin]) {
+                            seen[origin] = true;
+                            live.push(origin);
+                        }
+                    }
+                    if (live.length) registryOk = true;
+                }
+            }
+
+            var out = live.slice();
+            for (var s = 0; s < INVIDIOUS_SEED_INSTANCES.length; s++) {
+                var seed = sanitizeInvidiousOrigin(INVIDIOUS_SEED_INSTANCES[s]);
+                if (seed && isSafeKey(seed) && !seen[seed]) {
+                    seen[seed] = true;
+                    out.push(seed);
+                }
+            }
+
+            inv_instances_mem = out;
+            if (registryOk) {
+                inv_instances_ts = Date.now();
+                storageSet(INVIDIOUS_CACHE_KEY, { ts: inv_instances_ts, list: out });
+            } else {
+                inv_instances_ts = Date.now() - INVIDIOUS_CACHE_TTL + 60000;
+            }
+
+            var cbs = inv_fetch_cbs.slice();
+            inv_fetch_cbs = [];
+            inv_fetch_inflight = false;
+            for (var k = 0; k < cbs.length; k++) {
+                try { cbs[k](out.slice()); } catch (e) {}
+            }
+        });
+    }
+
+    function parseInvidiousSearch(json) {
+        var items = [];
+        if (!Array.isArray(json)) return { items: items, continuation: '' };
+
+        var maxItems = Math.min(json.length, 40);
+        var nowSec = Date.now() / 1000;
+        for (var i = 0; i < maxItems; i++) {
+            var v = json[i];
+            if (!v || typeof v !== 'object') continue;
+            if (v.type && v.type !== 'video') continue;
+            if (v.liveNow || v.isUpcoming) continue;
+
+            var ytId = String(v.videoId || '');
+            if (!YT_ID_RE.test(ytId) || !isSafeKey(ytId)) continue;
+
+            var title = stripTags(v.title || '') || ytId;
+            var channel = stripTags(v.author || '');
+            var channelId = String(v.authorId || '');
+            var channelHandle = String(v.authorUrl || '');
+            var verified = !!v.authorVerified;
+            var lenSec = parseInt(v.lengthSeconds, 10) || 0;
+            var viewCount = parseInt(v.viewCount, 10) || 0;
+            var pubText = stripTags(v.publishedText || '');
+            var ageDays = parsePublishedAgeDays(pubText);
+            if (ageDays === 9999 && typeof v.published === 'number' && v.published > 0) {
+                ageDays = Math.max(0, Math.floor((nowSec - v.published) / 86400));
+            }
+            var desc = stripTags(v.description || '');
+            var isHd = !!(v.is4k || v.is8k);
+            var hasCaptions = !!v.hasCaptions;
+            var poster = 'https://i.ytimg.com/vi/' + ytId + '/hqdefault.jpg';
+
+            var thumbs = [];
+            if (Array.isArray(v.videoThumbnails)) {
+                for (var t = 0; t < v.videoThumbnails.length; t++) {
+                    var vt = v.videoThumbnails[t];
+                    if (vt && vt.width > 0 && vt.height > 0) {
+                        thumbs.push({ width: vt.width, height: vt.height });
+                    }
+                }
+            }
+
+            items.push({
+                id: ytId,
+                ytId: ytId,
+                source: HISTORY_SOURCE,
+                _yt_aicinema: true,
+                title: title,
+                name: title,
+                channel: channel,
+                channelId: channelId,
+                channelHandle: channelHandle,
+                verified: verified,
+                isHd: isHd,
+                hasCaptions: hasCaptions,
+                badgeText: isHd ? 'HD' : '',
+                lengthText: lenSec > 0 ? formatTime(lenSec) : '',
+                lengthSeconds: lenSec,
+                viewCountText: viewCount ? String(viewCount) : '',
+                viewCount: viewCount,
+                publishedText: pubText,
+                ageDays: ageDays,
+                desc: desc,
+                thumbnails: thumbs,
+                img: poster,
+                poster: poster,
+                background: poster,
+                _raw: v
+            });
+        }
+
+        return { items: items, continuation: '' };
+    }
+
+    function webSearchGet(query, page, callback) {
+        if (typeof page === 'function') {
+            callback = page;
+            page = 1;
+        }
+        var pNum = parseInt(page, 10) || 1;
+        if (pNum < 1) pNum = 1;
+        var qStr = String(query || '');
+        var target = 'https://www.youtube.com/results?search_query=' +
+            encodeURIComponent(qStr) +
+            '&sp=EgIQAQ%253D%253D&hl=' +
+            encodeURIComponent(getLampaLang());
+        var customProxy = getProxyBase();
+
+        enqueueApi(function (release) {
+            var finished = false;
+            function finish(err, result, status) {
+                if (finished) return;
+                finished = true;
+                release(status || 0);
+                if (err || !result) {
+                    callback(err || new Error('web search failed'), { items: [], continuation: '' });
+                } else {
+                    callback(null, result);
+                }
+            }
+
+            function tryWebProxies(lastErr, lastStatus) {
+                if (pNum > 1) {
+                    return finish(lastErr || new Error('web proxy pagination unsupported'), null, lastStatus || 0);
+                }
+                var pIdx = 0;
+                function nextProxy(err, status) {
+                    if (pIdx >= WEB_SEARCH_PROXIES.length) {
+                        return finish(err || lastErr || new Error('all web proxies failed'), null, status || lastStatus || 0);
+                    }
+                    var proxyUrl = WEB_SEARCH_PROXIES[pIdx++] + encodeURIComponent(target);
+                    xhrGetText(proxyUrl, WEB_SEARCH_TIMEOUT_MS, function (gErr, html, gStatus) {
+                        if (!gErr && html) {
+                            var data = extractYtInitialData(html);
+                            if (data) return finish(null, parseInnertubeSearch(data), gStatus || 200);
+                            return nextProxy(new Error('ytInitialData missing'), gStatus || 0);
+                        }
+                        nextProxy(gErr, gStatus);
+                    });
+                }
+                nextProxy(lastErr, lastStatus);
+            }
+
+            function tryInvidious(lastErr, lastStatus) {
+                getInvidiousInstances(function (instances) {
+                    var iIdx = 0;
+                    function nextInv(err, status) {
+                        if (iIdx >= instances.length) {
+                            return tryWebProxies(err || lastErr, status || lastStatus);
+                        }
+                        var invUrl = instances[iIdx++] + '/api/v1/search?q=' + encodeURIComponent(qStr) + '&type=video' + (pNum > 1 ? ('&page=' + pNum) : '');
+                        xhrGetText(invUrl, INVIDIOUS_TIMEOUT_MS, function (gErr, text, gStatus) {
+                            if (!gErr && text) {
+                                var arr = safeJsonParse(text, null);
+                                if (Array.isArray(arr) && arr.length > 0) {
+                                    return finish(null, parseInvidiousSearch(arr), gStatus || 200);
+                                }
+                                return nextInv(new Error('invidious empty'), gStatus || 0);
+                            }
+                            nextInv(gErr, gStatus);
+                        });
+                    }
+                    nextInv(lastErr, lastStatus);
+                });
+            }
+
+            if (customProxy && pNum === 1) {
+                var customUrl = buildProxyUrl(customProxy, target);
+                xhrGetText(customUrl, WEB_SEARCH_TIMEOUT_MS, function (err, html, status) {
+                    if (!err && html) {
+                        var data = extractYtInitialData(html);
+                        if (data) return finish(null, parseInnertubeSearch(data), status || 200);
+                        return tryInvidious(new Error('ytInitialData missing'), status || 0);
+                    }
+                    tryInvidious(err, status);
+                });
+            } else {
+                tryInvidious(null, 0);
+            }
+        });
+    }
+
+    function ytSearchPage(query, pageOrToken, callback) {
+        if (!isTvOrAndroid()) {
+            var webPage = 1;
+            if (typeof pageOrToken === 'number') webPage = pageOrToken;
+            else if (typeof pageOrToken === 'string' && /^\d+$/.test(pageOrToken)) webPage = parseInt(pageOrToken, 10);
+            if (!webPage || webPage < 1) webPage = 1;
+            return webSearchGet(query, webPage, callback);
+        }
+        var continuation = (typeof pageOrToken === 'string') ? pageOrToken : '';
         var lang = getLampaLang();
         var body = {
             context: {
@@ -1407,6 +2046,357 @@
         });
     }
 
+    function expandSectionQueries(baseQueries, isMusic) {
+        var base = Array.isArray(baseQueries) ? baseQueries : [];
+        var mods = isMusic
+            ? ['AI generated', 'Kling AI', 'Runway', 'Sora', 'Midjourney', 'Luma AI', 'Seedance', 'AI visualizer', 'made with AI', '2026', '2025']
+            : ['AI generated', 'Kling AI', 'Runway Gen 3', 'Sora', 'Veo 3', 'Seedance', 'Higgsfield', 'Luma AI', 'Midjourney', 'made with AI', '2026', '2025'];
+        var out = [];
+        var seen = {};
+        function pushQ(q) {
+            var s = trimStr(q);
+            if (!s || out.length >= 60) return;
+            var key = s.toLowerCase();
+            if (!isSafeKey(key) || seen[key]) return;
+            seen[key] = true;
+            out.push(s);
+        }
+        var i, m;
+        for (i = 0; i < base.length; i++) pushQ(base[i]);
+        for (m = 0; m < mods.length && out.length < 60; m++) {
+            for (i = 0; i < base.length && out.length < 60; i++) {
+                var b = trimStr(base[i]);
+                if (!b) continue;
+                if (b.toLowerCase().indexOf(mods[m].toLowerCase()) !== -1) continue;
+                pushQ(b + ' ' + mods[m]);
+            }
+        }
+        return out;
+    }
+
+    function sanitizeCdnCatalog(raw) {
+        if (!raw || typeof raw !== 'object' || raw.version !== 1) return null;
+        if (!raw.shelves || typeof raw.shelves !== 'object') return null;
+
+        var channels = {};
+        if (Array.isArray(raw.channels)) {
+            for (var ci = 0; ci < raw.channels.length && ci < 2000; ci++) {
+                var ch = raw.channels[ci];
+                if (!ch || typeof ch !== 'object') continue;
+                var cid = String(ch.id || '');
+                if (!UC_ID_RE.test(cid) || !isSafeKey(cid)) continue;
+                channels[cid] = cleanDescText(ch.name || cid, 64);
+            }
+        }
+
+        var shelves = {};
+        var total = 0;
+        for (var sid in raw.shelves) {
+            if (!isSafeKey(sid) || !Object.prototype.hasOwnProperty.call(raw.shelves, sid)) continue;
+            var arr = raw.shelves[sid];
+            if (!Array.isArray(arr)) continue;
+            var out = [];
+            for (var i = 0; i < arr.length && i < 60; i++) {
+                var it = arr[i];
+                if (!it || typeof it !== 'object') continue;
+                var vid = String(it.id || '');
+                if (!YT_ID_RE.test(vid) || !isSafeKey(vid)) continue;
+                var title = cleanDescText(it.t || vid, 140) || vid;
+                var cname = cleanDescText(it.c || '', 64);
+                var icid = String(it.cid || '');
+                if (icid && !UC_ID_RE.test(icid)) icid = '';
+                var lenSec = parseInt(it.l, 10) || 0;
+                if (lenSec > 0 && lenSec < 90) continue;
+                var views = parseInt(it.v, 10) || 0;
+                var desc = cleanDescText(it.d || '', 140);
+                if (!desc && cname) {
+                    desc = cname + (lenSec > 0 ? (' · ' + formatTime(lenSec)) : '');
+                }
+                var poster = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
+                out.push({
+                    id: vid,
+                    ytId: vid,
+                    source: HISTORY_SOURCE,
+                    _yt_aicinema: true,
+                    title: title,
+                    name: title,
+                    channel: cname,
+                    channelId: icid,
+                    channelHandle: '',
+                    desc: desc,
+                    lengthSeconds: lenSec,
+                    lengthText: lenSec > 0 ? formatTime(lenSec) : '',
+                    viewCount: views,
+                    viewCountText: views ? String(views) : '',
+                    publishedText: cleanDescText(it.p || '', 32),
+                    isHd: !!it.hd,
+                    hasCaptions: false,
+                    isWl: !!it.wl || !!(icid && isSafeKey(icid) && channels[icid]),
+                    isMusic: !!it.m,
+                    score: it.wl ? 85 : 75,
+                    img: poster,
+                    poster: poster,
+                    background: poster
+                });
+                total++;
+            }
+            if (out.length) shelves[sid] = out;
+        }
+        if (total === 0) return null;
+        return { version: 1, channels: channels, shelves: shelves, total: total };
+    }
+
+    function applyCdnTrustedChannels(cat) {
+        if (!cat || !cat.channels) return;
+        for (var cid in cat.channels) {
+            if (isSafeKey(cid) && Object.prototype.hasOwnProperty.call(cat.channels, cid) && UC_ID_RE.test(cid)) {
+                cdn_trusted_channels[cid] = cat.channels[cid];
+            }
+        }
+    }
+
+    function loadCdnCatalog(callback) {
+        var now = Date.now();
+        if (cdn_catalog_mem && (now - cdn_catalog_ts) < CATALOG_CACHE_TTL) {
+            return callback(cdn_catalog_mem);
+        }
+
+        var cached = storageGet(CATALOG_CACHE_KEY, null);
+        if (typeof cached === 'string') cached = safeJsonParse(cached, null);
+        if (cached && typeof cached === 'object' && cached.ts && (now - cached.ts) < CATALOG_CACHE_TTL && cached.data) {
+            var validCached = sanitizeCdnCatalog(cached.data);
+            if (validCached) {
+                cdn_catalog_mem = validCached;
+                cdn_catalog_ts = cached.ts;
+                applyCdnTrustedChannels(validCached);
+                return callback(validCached);
+            }
+        }
+
+        cdn_catalog_cbs.push(callback);
+        if (cdn_catalog_inflight) return;
+        cdn_catalog_inflight = true;
+
+        var uIdx = 0;
+        function flush(cat) {
+            var cbs = cdn_catalog_cbs.slice();
+            cdn_catalog_cbs = [];
+            cdn_catalog_inflight = false;
+            for (var k = 0; k < cbs.length; k++) {
+                try { cbs[k](cat); } catch (e) {}
+            }
+        }
+
+        function tryNext() {
+            if (uIdx >= CATALOG_URLS.length) {
+                cdn_catalog_ts = Date.now() - CATALOG_CACHE_TTL + 120000;
+                return flush(null);
+            }
+            var url = CATALOG_URLS[uIdx++];
+            xhrGetText(url, CATALOG_TIMEOUT_MS, function (err, text) {
+                if (!err && text) {
+                    var parsed = safeJsonParse(text, null);
+                    var clean = sanitizeCdnCatalog(parsed);
+                    if (clean) {
+                        cdn_catalog_mem = clean;
+                        cdn_catalog_ts = Date.now();
+                        applyCdnTrustedChannels(clean);
+                        storageSet(CATALOG_CACHE_KEY, { ts: cdn_catalog_ts, data: parsed });
+                        return flush(clean);
+                    }
+                }
+                tryNext();
+            });
+        }
+        tryNext();
+    }
+
+    function toBrowseId(id) {
+        var s = trimStr(String(id || ''));
+        if (!s) return '';
+        if (s.indexOf('VL') === 0) {
+            var rest = s.substring(2);
+            return PL_ID_RE.test(rest) ? s : '';
+        }
+        if (UC_ID_RE.test(s)) return 'VLUULF' + s.substring(2);
+        if (PL_ID_RE.test(s)) return 'VL' + s;
+        return '';
+    }
+
+    function cleanPlaylistIdForWeb(id) {
+        var s = trimStr(String(id || ''));
+        if (s.indexOf('VL') === 0) s = s.substring(2);
+        if (UC_ID_RE.test(s)) return 'UULF' + s.substring(2);
+        if (PL_ID_RE.test(s)) return s;
+        return '';
+    }
+
+    function findPlaylistContents(node, depth) {
+        var d = depth || 0;
+        if (!node || typeof node !== 'object' || d > 18) return null;
+        if (node.playlistVideoListRenderer && Array.isArray(node.playlistVideoListRenderer.contents)) {
+            return node.playlistVideoListRenderer.contents;
+        }
+        if (Array.isArray(node)) {
+            for (var i = 0; i < node.length; i++) {
+                var r = findPlaylistContents(node[i], d + 1);
+                if (r) return r;
+            }
+        } else {
+            for (var key in node) {
+                if (isSafeKey(key) && Object.prototype.hasOwnProperty.call(node, key)) {
+                    var found = findPlaylistContents(node[key], d + 1);
+                    if (found) return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    function extractBrowseToken(cir) {
+        var ep = cir && cir.continuationEndpoint;
+        if (!ep) return '';
+        if (ep.continuationCommand && ep.continuationCommand.token) {
+            return String(ep.continuationCommand.token);
+        }
+        if (ep.commandExecutorCommand && Array.isArray(ep.commandExecutorCommand.commands)) {
+            var cmds = ep.commandExecutorCommand.commands;
+            for (var i = 0; i < cmds.length; i++) {
+                if (cmds[i] && cmds[i].continuationCommand && cmds[i].continuationCommand.token) {
+                    return String(cmds[i].continuationCommand.token);
+                }
+            }
+        }
+        return '';
+    }
+
+    function parseBrowsePlaylist(json) {
+        var items = [];
+        var rawList = [];
+        var nextToken = '';
+        var i;
+
+        if (json && Array.isArray(json.onResponseReceivedActions)) {
+            for (i = 0; i < json.onResponseReceivedActions.length; i++) {
+                var act = json.onResponseReceivedActions[i];
+                if (act && act.appendContinuationItemsAction && Array.isArray(act.appendContinuationItemsAction.continuationItems)) {
+                    rawList = rawList.concat(act.appendContinuationItemsAction.continuationItems);
+                }
+            }
+        }
+        if (!rawList.length) {
+            rawList = findPlaylistContents(json, 0) || [];
+        }
+
+        for (i = 0; i < rawList.length; i++) {
+            var entry = rawList[i];
+            if (!entry) continue;
+            if (entry.playlistVideoRenderer) {
+                var vr = entry.playlistVideoRenderer;
+                var vid = String(vr.videoId || '');
+                if (!YT_ID_RE.test(vid) || !isSafeKey(vid) || vr.isPlayable === false) continue;
+                var title = getTextFromRuns(vr.title) || vid;
+                var ch = '';
+                var cid = '';
+                var handle = '';
+                if (vr.shortBylineText && vr.shortBylineText.runs && vr.shortBylineText.runs.length) {
+                    var run = vr.shortBylineText.runs[0];
+                    ch = stripTags(run.text || '');
+                    if (run.navigationEndpoint && run.navigationEndpoint.browseEndpoint) {
+                        cid = String(run.navigationEndpoint.browseEndpoint.browseId || '');
+                        handle = String(run.navigationEndpoint.browseEndpoint.canonicalBaseUrl || '');
+                    }
+                }
+                var lenSec = parseInt(vr.lengthSeconds, 10) || parseDurationText(getTextFromRuns(vr.lengthText));
+                var poster = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
+                items.push({
+                    id: vid,
+                    ytId: vid,
+                    source: HISTORY_SOURCE,
+                    _yt_aicinema: true,
+                    title: title,
+                    name: title,
+                    channel: ch,
+                    channelId: cid,
+                    channelHandle: handle,
+                    verified: false,
+                    isHd: false,
+                    hasCaptions: false,
+                    badgeText: '',
+                    lengthText: lenSec > 0 ? formatTime(lenSec) : '',
+                    lengthSeconds: lenSec,
+                    viewCountText: '',
+                    viewCount: 0,
+                    publishedText: '',
+                    ageDays: 9999,
+                    desc: ch ? (ch + (lenSec > 0 ? (' · ' + formatTime(lenSec)) : '')) : '',
+                    thumbnails: [],
+                    img: poster,
+                    poster: poster,
+                    background: poster,
+                    _raw: entry
+                });
+            } else if (entry.continuationItemRenderer) {
+                var tok = extractBrowseToken(entry.continuationItemRenderer);
+                if (tok && !nextToken) nextToken = tok;
+            }
+        }
+        return { items: items, continuation: nextToken };
+    }
+
+    function ytBrowsePlaylist(idOrPlaylist, tokenOrPage, callback) {
+        if (!isTvOrAndroid()) {
+            var plWeb = cleanPlaylistIdForWeb(idOrPlaylist);
+            if (!plWeb) return callback(new Error('invalid playlist id'), { items: [], continuation: '' });
+            var pNum = (typeof tokenOrPage === 'number') ? tokenOrPage : (parseInt(tokenOrPage, 10) || 1);
+            if (pNum < 1) pNum = 1;
+            getInvidiousInstances(function (instances) {
+                var idx = 0;
+                function next() {
+                    if (idx >= instances.length) {
+                        return callback(new Error('invidious playlist failed'), { items: [], continuation: '' });
+                    }
+                    var url = instances[idx++] + '/api/v1/playlists/' + encodeURIComponent(plWeb) + (pNum > 1 ? ('?page=' + pNum) : '');
+                    xhrGetText(url, INVIDIOUS_TIMEOUT_MS, function (err, text) {
+                        if (!err && text) {
+                            var obj = safeJsonParse(text, null);
+                            if (obj && Array.isArray(obj.videos) && obj.videos.length) {
+                                return callback(null, parseInvidiousSearch(obj.videos));
+                            }
+                        }
+                        next();
+                    });
+                }
+                next();
+            });
+            return;
+        }
+
+        var continuation = (typeof tokenOrPage === 'string') ? tokenOrPage : '';
+        var lang = getLampaLang();
+        var body = {
+            context: {
+                client: {
+                    clientName: 'WEB',
+                    clientVersion: '2.20261201.00.00',
+                    hl: lang,
+                    gl: lang === 'en' ? 'US' : lang.toUpperCase()
+                }
+            }
+        };
+        if (continuation) {
+            body.continuation = continuation;
+        } else {
+            var browseId = toBrowseId(idOrPlaylist);
+            if (!browseId) return callback(new Error('invalid browse id'), { items: [], continuation: '' });
+            body.browseId = browseId;
+        }
+        postInnertubeJson(YT_BROWSE_URL, body, TIMEOUT_MS, function (err, json) {
+            if (err || !json) return callback(err || new Error('browse failed'), { items: [], continuation: '' });
+            callback(null, parseBrowsePlaylist(json));
+        });
+    }
+
     function fetchShelfCards(shelfDef, callback, opts) {
         var o = opts || {};
         var mode = o.mode || getSettingFilterMode();
@@ -1417,40 +2407,55 @@
             if (cached && cached.length) return callback(null, cached.slice());
         }
 
-        var queries = shelfDef.queries || [];
-        if (!queries.length) return callback(null, []);
+        function runLiveSearch() {
+            var queries = shelfDef.queries || [];
+            if (!queries.length) return callback(null, []);
 
-        var rawItems = [];
-        var qIdx = 0;
-        var pageCount = 0;
+            var rawItems = [];
+            var qIdx = 0;
+            var pageCount = 0;
 
-        function finish() {
-            var filtered = filterAndScoreShelf(rawItems, shelfDef, { mode: mode, isMusic: !!shelfDef.isMusic });
-            if (filtered.length) {
-                saveCachedShelf(cacheKey, filtered);
-                for (var i = 0; i < Math.min(filtered.length, 15); i++) saveVideoMeta(filtered[i]);
+            function finish() {
+                var filtered = filterAndScoreShelf(rawItems, shelfDef, { mode: mode, isMusic: !!shelfDef.isMusic });
+                if (filtered.length) {
+                    saveCachedShelf(cacheKey, filtered);
+                    for (var i = 0; i < Math.min(filtered.length, 15); i++) saveVideoMeta(filtered[i]);
+                }
+                callback(null, filtered);
             }
-            callback(null, filtered);
+
+            function runNextQuery() {
+                if (qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
+                    return finish();
+                }
+                var q = queries[qIdx++];
+                pageCount++;
+                ytSearchPage(q, '', function (err, res) {
+                    if (!err && res && res.items && res.items.length) {
+                        for (var i = 0; i < res.items.length; i++) rawItems.push(res.items[i]);
+                    }
+                    if (rawItems.length >= 30 || qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
+                        finish();
+                    } else {
+                        runNextQuery();
+                    }
+                });
+            }
+            runNextQuery();
         }
 
-        function runNextQuery() {
-            if (qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
-                return finish();
-            }
-            var q = queries[qIdx++];
-            pageCount++;
-            ytSearchPage(q, '', function (err, res) {
-                if (!err && res && res.items && res.items.length) {
-                    for (var i = 0; i < res.items.length; i++) rawItems.push(res.items[i]);
+        if (!o.skipCatalog && shelfDef && shelfDef.id) {
+            loadCdnCatalog(function (cat) {
+                if (cat && cat.shelves && isSafeKey(shelfDef.id) && Array.isArray(cat.shelves[shelfDef.id]) && cat.shelves[shelfDef.id].length) {
+                    var list = cat.shelves[shelfDef.id].slice();
+                    saveCachedShelf(cacheKey, list);
+                    return callback(null, list);
                 }
-                if (rawItems.length >= 45 || qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
-                    finish();
-                } else {
-                    runNextQuery();
-                }
+                runLiveSearch();
             });
+            return;
         }
-        runNextQuery();
+        runLiveSearch();
     }
 
     function fetchSearchQuery(query, isMusic, callback) {
@@ -1773,23 +2778,185 @@
         }
     }
 
-    function applyCaptions(player, lang, enable) {
-        if (!player) return;
-        try {
-            if (enable === false) {
-                if (typeof player.unloadModule === 'function') {
-                    try { player.unloadModule('captions'); } catch (eu) {}
-                }
-                if (typeof player.setOption === 'function') {
-                    try { player.setOption('captions', 'track', {}); } catch (eo) {}
-                }
-                return;
+    function applyCaptions(player, lang, enabled, session) {
+        var want = trimStr(String(lang || getLampaLang())).toLowerCase();
+        if (!enabled) {
+            if (session) {
+                session.ccAvailable = null;
+                session.ccVerifiedLang = '';
             }
+            if (player) {
+                try {
+                    if (typeof player.setOption === 'function') player.setOption('captions', 'track', {});
+                } catch (eo) {}
+                try {
+                    if (typeof player.unloadModule === 'function') player.unloadModule('captions');
+                } catch (eu) {}
+            }
+            return;
+        }
+        if (!player) {
+            if (session) {
+                session.ccAvailable = null;
+                session.ccVerifiedLang = '';
+            }
+            return;
+        }
+        try {
             if (typeof player.loadModule === 'function') player.loadModule('captions');
-            if (typeof player.setOption === 'function') {
-                player.setOption('captions', 'track', { languageCode: lang || getLampaLang() });
+        } catch (el) {}
+
+        var tracks = null;
+        try {
+            if (typeof player.getOption === 'function') tracks = player.getOption('captions', 'tracklist');
+        } catch (eg) {
+            tracks = null;
+        }
+
+        if (Object.prototype.toString.call(tracks) === '[object Array]') {
+            var matchedCode = '';
+            for (var i = 0; i < tracks.length; i++) {
+                var trk = tracks[i];
+                if (trk && trk.kind && String(trk.kind).toLowerCase() === 'descriptions') continue;
+                var rawCode = (trk && (trk.languageCode || trk.language_code || trk.lang)) ? String(trk.languageCode || trk.language_code || trk.lang) : '';
+                var lowCode = rawCode.toLowerCase();
+                if (!lowCode) continue;
+                if (lowCode === want || (want && lowCode.indexOf(want + '-') === 0)) {
+                    matchedCode = rawCode;
+                    break;
+                }
+            }
+            if (matchedCode) {
+                if (session) {
+                    session.ccAvailable = true;
+                    session.ccVerifiedLang = matchedCode;
+                }
+                try {
+                    if (typeof player.setOption === 'function') player.setOption('captions', 'track', { languageCode: matchedCode });
+                } catch (es) {}
+            } else {
+                if (session) {
+                    session.ccAvailable = false;
+                    session.ccVerifiedLang = '';
+                }
+                try {
+                    if (typeof player.setOption === 'function') player.setOption('captions', 'track', {});
+                } catch (ec) {}
+                try {
+                    if (typeof player.unloadModule === 'function') player.unloadModule('captions');
+                } catch (eu2) {}
+            }
+        } else {
+            if (session) {
+                session.ccAvailable = null;
+                session.ccVerifiedLang = '';
+            }
+            if (want) {
+                try {
+                    if (typeof player.setOption === 'function') player.setOption('captions', 'track', { languageCode: want });
+                } catch (es2) {}
+            }
+        }
+    }
+
+    function requestSessionWakeLock(session) {
+        if (!session || session.destroyed || session.wakeLock) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+                var req = navigator.wakeLock.request('screen');
+                if (req && typeof req.then === 'function') {
+                    req.then(function (sentinel) {
+                        if (!sentinel) return;
+                        if (session.destroyed) {
+                            try { if (typeof sentinel.release === 'function') sentinel.release(); } catch (er1) {}
+                            return;
+                        }
+                        session.wakeLock = sentinel;
+                        try {
+                            if (typeof sentinel.addEventListener === 'function') {
+                                sentinel.addEventListener('release', function () {
+                                    if (session.wakeLock === sentinel) session.wakeLock = null;
+                                });
+                            }
+                        } catch (er2) {}
+                    }, function () {});
+                }
             }
         } catch (e) {}
+    }
+
+    function releaseWakeLockOnly(session) {
+        if (!session || !session.wakeLock) return;
+        var wl = session.wakeLock;
+        session.wakeLock = null;
+        try {
+            if (typeof wl.release === 'function') wl.release();
+        } catch (e) {}
+    }
+
+    function acquirePlaybackKeepAlive(session) {
+        if (!session || session.destroyed) return;
+        try {
+            if (window.Lampa && Lampa.Screensaver) {
+                if (!session.screensaverDisabled) {
+                    session.prevScreensaverEnabled = !!Lampa.Screensaver.enabled;
+                    session.screensaverDisabled = true;
+                }
+                if (typeof Lampa.Screensaver.stop === 'function') Lampa.Screensaver.stop();
+                if (typeof Lampa.Screensaver.disable === 'function') Lampa.Screensaver.disable();
+                if (typeof Lampa.Screensaver.resetTimer === 'function') Lampa.Screensaver.resetTimer();
+            }
+        } catch (es) {}
+
+        if (!session.keepAliveTimer) {
+            session.keepAliveTimer = setInterval(function () {
+                if (session.destroyed) return;
+                try {
+                    if (window.Lampa && Lampa.Screensaver) {
+                        if (typeof Lampa.Screensaver.stop === 'function') Lampa.Screensaver.stop();
+                        if (typeof Lampa.Screensaver.disable === 'function') Lampa.Screensaver.disable();
+                        if (typeof Lampa.Screensaver.resetTimer === 'function') Lampa.Screensaver.resetTimer();
+                    }
+                } catch (ek) {}
+            }, 25000);
+        }
+
+        if (!session.visibilityHandler && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            session.visibilityHandler = function () {
+                if (!document.hidden && !session.destroyed && (session.state === 1 || session.state === 3)) {
+                    requestSessionWakeLock(session);
+                }
+            };
+            try { document.addEventListener('visibilitychange', session.visibilityHandler, false); } catch (ev) {}
+        }
+
+        requestSessionWakeLock(session);
+    }
+
+    function releasePlaybackKeepAlive(session) {
+        if (!session) return;
+        if (session.keepAliveTimer) {
+            clearInterval(session.keepAliveTimer);
+            session.keepAliveTimer = null;
+        }
+        if (session.visibilityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+            try { document.removeEventListener('visibilitychange', session.visibilityHandler, false); } catch (ev) {}
+            session.visibilityHandler = null;
+        }
+        releaseWakeLockOnly(session);
+        if (session.screensaverDisabled) {
+            session.screensaverDisabled = false;
+            try {
+                if (window.Lampa && Lampa.Screensaver) {
+                    if (session.prevScreensaverEnabled && typeof Lampa.Screensaver.enable === 'function') {
+                        Lampa.Screensaver.enable();
+                    }
+                    if (typeof Lampa.Screensaver.resetTimer === 'function') {
+                        Lampa.Screensaver.resetTimer();
+                    }
+                }
+            } catch (er) {}
+        }
     }
 
     function closeCleanYtOverlay(restoreController) {
@@ -1797,6 +2964,7 @@
         if (!session) return;
         active_yt_overlay = null;
         session.destroyed = true;
+        releasePlaybackKeepAlive(session);
 
         if (session.prebufTimer) { clearInterval(session.prebufTimer); session.prebufTimer = null; }
         if (session.hudTimer) { clearTimeout(session.hudTimer); session.hudTimer = null; }
@@ -2022,6 +3190,8 @@
             lang: uiLang,
             ccLang: subCfg.lang || uiLang,
             ccEnabled: !!subCfg.enable,
+            ccAvailable: null,
+            ccVerifiedLang: '',
             hudVisible: true,
             state: -1,
             prebufSec: prebufSec,
@@ -2032,6 +3202,11 @@
             hudTimer: null,
             progressTimer: null,
             resizeHandler: null,
+            prevScreensaverEnabled: false,
+            screensaverDisabled: false,
+            keepAliveTimer: null,
+            wakeLock: null,
+            visibilityHandler: null,
             prevController: prevCtrl || 'content',
             destroyed: false
         };
@@ -2082,8 +3257,15 @@
         function updateBadgeText() {
             var parts = [];
             if (session.state === 2 && !session.prebufRunning) parts.push(tr('yt_aic_paused', 'Пауза'));
-            if (session.ccEnabled) parts.push(tr('yt_aic_cc_on', 'CC') + ': ' + String(session.ccLang || 'en').toUpperCase());
-            else parts.push(tr('yt_aic_cc_off', 'CC: off'));
+            if (!session.ccEnabled) {
+                parts.push(tr('yt_aic_cc_off', 'CC: выкл'));
+            } else if (session.ccAvailable === true && session.ccVerifiedLang) {
+                parts.push('CC: ' + String(session.ccVerifiedLang).toUpperCase());
+            } else if (session.ccAvailable === false) {
+                parts.push(tr('yt_aic_cc_unavail', 'CC: —'));
+            } else {
+                parts.push(tr('yt_aic_cc_neutral', 'CC'));
+            }
             if (session.playlist.length > 1) parts.push((session.index + 1) + '/' + session.playlist.length);
             metaRight.textContent = parts.join('  ·  ');
         }
@@ -2101,7 +3283,20 @@
             var icon = session.state === 1 ? '❚❚' : '▶';
             centerBtn.textContent = icon;
             playBtn.textContent = icon;
-            ccBtn.className = 'yt-aic-yt-ctrl-btn yt-aic-yt-ctrl-btn--cc' + (session.ccEnabled ? ' is-active' : '');
+            var ccCls = 'yt-aic-yt-ctrl-btn yt-aic-yt-ctrl-btn--cc';
+            var ccLabel = tr('yt_aic_cc_neutral', 'CC');
+            if (session.ccAvailable === false) {
+                ccCls += ' is-unavailable';
+                ccLabel = tr('yt_aic_cc_unavail', 'CC: —');
+            } else if (session.ccEnabled && session.ccAvailable === true && session.ccVerifiedLang) {
+                ccCls += ' is-active';
+                ccLabel = 'CC: ' + String(session.ccVerifiedLang).toUpperCase();
+            } else if (session.ccEnabled) {
+                ccCls += ' is-active';
+                ccLabel = tr('yt_aic_cc_neutral', 'CC');
+            }
+            ccBtn.className = ccCls;
+            ccBtn.textContent = ccLabel;
             syncControlsVisibility();
         }
 
@@ -2239,7 +3434,7 @@
                     },
                     down: function () {
                         session.ccEnabled = !session.ccEnabled;
-                        applyCaptions(session.player, session.ccLang, session.ccEnabled);
+                        applyCaptions(session.player, session.ccLang, session.ccEnabled, session);
                         showHud(true);
                     },
                     back: function () { closeCleanYtOverlay(true); },
@@ -2269,7 +3464,7 @@
         bindTap(fwdBtn, function () { seekDelta(15); });
         bindTap(ccBtn, function () {
             session.ccEnabled = !session.ccEnabled;
-            applyCaptions(session.player, session.ccLang, session.ccEnabled);
+            applyCaptions(session.player, session.ccLang, session.ccEnabled, session);
             showHud(true);
         });
         bindTap(stopBtn, function () { closeCleanYtOverlay(true); });
@@ -2316,6 +3511,7 @@
 
         document.body.appendChild(overlay);
         registerController();
+        acquirePlaybackKeepAlive(session);
         updateBadgeText();
         updateControlsState();
 
@@ -2362,8 +3558,7 @@
                         onReady: function () {
                             if (session.destroyed) return;
                             applyCrop();
-                            if (session.ccEnabled) applyCaptions(session.player, session.ccLang, true);
-                            else applyCaptions(session.player, session.ccLang, false);
+                            applyCaptions(session.player, session.ccLang, !!session.ccEnabled, session);
                             updateHud();
                             showHud(true);
                             if (session.prebufSec === 0) setStatus('');
@@ -2371,13 +3566,15 @@
                         },
                         onApiChange: function () {
                             if (session.destroyed) return;
-                            if (session.ccEnabled) applyCaptions(session.player, session.ccLang, true);
+                            applyCaptions(session.player, session.ccLang, !!session.ccEnabled, session);
+                            updateHud();
                         },
                         onStateChange: function (ev) {
                             if (session.destroyed) return;
                             var st = (ev && typeof ev.data === 'number') ? ev.data : -1;
                             session.state = st;
                             if (st === 1) {
+                                acquirePlaybackKeepAlive(session);
                                 if (session.prebufSec > 0 && !session.prebufStarted && !session.prebufDone) {
                                     startPrebuf();
                                     return;
@@ -2386,9 +3583,13 @@
                                     setStatus('');
                                     scheduleHudHide();
                                 }
+                            } else if (st === 3) {
+                                acquirePlaybackKeepAlive(session);
                             } else if (st === 2) {
+                                releaseWakeLockOnly(session);
                                 if (!session.prebufRunning) showHud(false);
                             } else if (st === 0) {
+                                releaseWakeLockOnly(session);
                                 if (session.index >= 0 && session.index + 1 < session.playlist.length) {
                                     openCleanYtPlayer(session.playlist[session.index + 1], session.playlist, opts);
                                 } else {
@@ -2674,10 +3875,10 @@
         Lampa.Activity.push({
             component: 'yt_aicinema_section',
             title: title || MENU_TITLE,
-            aic_mode: mode || 'shelf',
-            aic_slug: (extra && extra.slug) || '',
-            aic_query: (extra && extra.query) || '',
-            aic_is_music: !!(extra && extra.isMusic),
+            yt_aic_mode: mode || 'shelf',
+            yt_aic_slug: (extra && extra.slug) || '',
+            yt_aic_query: (extra && extra.query) || '',
+            yt_aic_is_music: !!(extra && extra.isMusic),
             url: '',
             page: 1
         });
@@ -2734,27 +3935,37 @@
 
             if (data.lengthText) {
                 var bd = document.createElement('div');
-                bd.className = 'card__yt-aic-badge card__yt-aic-badge--dur';
+                bd.className = 'card__ytAic-badge card__ytAic-badge--dur';
                 bd.textContent = data.lengthText;
                 view.appendChild(bd);
             }
             if (data.isWl) {
                 var bw = document.createElement('div');
-                bw.className = 'card__yt-aic-badge card__yt-aic-badge--wl';
+                bw.className = 'card__ytAic-badge card__ytAic-badge--wl';
                 bw.textContent = tr('yt_aic_wl_badge', 'WL');
                 view.appendChild(bw);
             }
             if (data.isHd) {
                 var bh = document.createElement('div');
-                bh.className = 'card__yt-aic-badge card__yt-aic-badge--hd';
+                bh.className = 'card__ytAic-badge card__ytAic-badge--hd';
                 bh.textContent = 'HD';
                 view.appendChild(bh);
             }
             if (data.channel) {
                 var bc = document.createElement('div');
-                bc.className = 'card__yt-aic-badge';
+                bc.className = 'card__ytAic-badge';
                 bc.textContent = String(data.channel).substring(0, 22);
                 view.appendChild(bc);
+            }
+            var descTxt = cleanDescText(data.desc || '', 140);
+            if (!descTxt && data.channel) {
+                descTxt = cleanDescText(data.channel + (data.lengthText ? (' · ' + data.lengthText) : ''), 140);
+            }
+            if (descTxt) {
+                var descEl = document.createElement('div');
+                descEl.className = 'card__ytAic-desc';
+                descEl.textContent = descTxt;
+                root.appendChild(descEl);
             }
         }
     };
@@ -2789,11 +4000,11 @@
                     var view = root.querySelector('.card__view');
                     if (view) {
                         var lbl = document.createElement('div');
-                        lbl.className = 'card__yt-aic-tile-lbl';
+                        lbl.className = 'card__ytAic-tile-lbl';
                         lbl.textContent = video.title || '';
                         if (video.subtitle) {
                             var sub = document.createElement('span');
-                            sub.className = 'card__yt-aic-tile-sub';
+                            sub.className = 'card__ytAic-tile-sub';
                             sub.textContent = video.subtitle;
                             lbl.appendChild(sub);
                         }
@@ -2801,14 +4012,14 @@
                     }
                 },
                 onEnter: function () {
-                    if (video.aic_mode === 'search') {
+                    if (video.yt_aic_mode === 'search') {
                         startSearch();
-                    } else if (video.aic_mode === 'creator_query') {
-                        pushSection('query', { query: video.aic_query, isMusic: !!video.aic_is_music }, video.title);
-                    } else if (video.aic_mode === 'shelf') {
-                        pushSection('shelf', { slug: video.aic_slug }, video.title);
-                    } else if (video.aic_mode) {
-                        pushSection(video.aic_mode, { slug: video.aic_slug || '' }, video.title);
+                    } else if (video.yt_aic_mode === 'creator_query') {
+                        pushSection('query', { query: video.yt_aic_query, isMusic: !!video.yt_aic_is_music }, video.title);
+                    } else if (video.yt_aic_mode === 'shelf') {
+                        pushSection('shelf', { slug: video.yt_aic_slug }, video.title);
+                    } else if (video.yt_aic_mode) {
+                        pushSection(video.yt_aic_mode, { slug: video.yt_aic_slug || '' }, video.title);
                     }
                 }
             });
@@ -2852,17 +4063,13 @@
         var queue = [];
         var comp = Lampa.Maker.make('Main', object);
         var mods = getCardModules();
+        var destroyed = false;
 
         function navRow() {
             return {
                 title: tr('yt_aic_title', MENU_TITLE),
                 results: [
-                    { id: 'yt_aic_nav_search', is_search: true, is_tile: true, aic_mode: 'search', title: tr('yt_aic_search', 'Поиск'), name: tr('yt_aic_search', 'Поиск'), params: { module: mods } },
-                    { id: 'yt_aic_nav_new', is_tile: true, aic_mode: 'shelf', aic_slug: 'new', title: tr('yt_aic_tile_new', 'Новинки'), name: tr('yt_aic_tile_new', 'Новинки'), params: { module: mods } },
-                    { id: 'yt_aic_nav_creators', is_tile: true, aic_mode: 'creators', title: tr('yt_aic_tile_creators', 'Авторы / Студии'), name: tr('yt_aic_tile_creators', 'Авторы / Студии'), params: { module: mods } },
-                    { id: 'yt_aic_nav_festivals', is_tile: true, aic_mode: 'festivals', title: tr('yt_aic_tile_festivals', 'Фестивали'), name: tr('yt_aic_tile_festivals', 'Фестивали'), params: { module: mods } },
-                    { id: 'yt_aic_nav_genres', is_tile: true, aic_mode: 'genres_index', title: tr('yt_aic_tile_genres', 'Жанры'), name: tr('yt_aic_tile_genres', 'Жанры'), params: { module: mods } },
-                    { id: 'yt_aic_nav_music', is_tile: true, aic_mode: 'music_index', title: tr('yt_aic_tile_music', 'ИИ-клипы'), name: tr('yt_aic_tile_music', 'ИИ-клипы'), params: { module: mods } }
+                    { id: 'yt_aic_nav_search', is_search: true, is_tile: true, yt_aic_mode: 'search', title: tr('yt_aic_search', 'Поиск'), name: tr('yt_aic_search', 'Поиск'), params: { module: mods } }
                 ],
                 params: { items: { mapping: 'line' } }
             };
@@ -2890,7 +4097,7 @@
                             lines[idx] = {
                                 title: tr(def.titleKey, def.fallback),
                                 results: cards.slice(0, CARDS_PER_PAGE),
-                                total_pages: cards.length > CARDS_PER_PAGE ? 2 : 1,
+                                total_pages: 2,
                                 more: { mode: 'shelf', slug: def.id }
                             };
                         }
@@ -2905,8 +4112,9 @@
             onCreate: function () {
                 var self = this;
                 queue = SHELVES.slice();
-                var initial = queue.splice(0, SHELF_BATCH_SIZE);
+                var initial = queue.splice(0, 3);
                 loadBatch(initial, function (lines) {
+                    if (destroyed) return;
                     var out = [navRow()];
                     var recent = getRecentList();
                     if (recent.length) {
@@ -2918,18 +4126,23 @@
                             more: { mode: 'recent', slug: 'recent' }
                         });
                     }
-                    out = out.concat(lines);
+                    if (lines && lines.length) out = out.concat(lines);
                     self.build(out);
                 });
             },
+            onDestroy: function () {
+                destroyed = true;
+            },
             onNext: function (resolve, reject) {
-                if (!queue.length) return reject();
+                if (destroyed || !queue.length) return reject();
                 var nextDefs = queue.splice(0, SHELF_BATCH_SIZE);
                 loadBatch(nextDefs, function (lines) {
+                    if (destroyed) return reject();
                     if (lines.length) resolve(lines);
                     else if (queue.length) {
                         var retryDefs = queue.splice(0, SHELF_BATCH_SIZE);
                         loadBatch(retryDefs, function (lines2) {
+                            if (destroyed) return reject();
                             if (lines2.length) resolve(lines2);
                             else reject();
                         });
@@ -3001,13 +4214,90 @@
         var comp = Lampa.Maker.make('Category', object, function (mod) {
             return mod.toggle(mod.MASK.base, 'Pagination');
         });
-        var mode = (object && object.aic_mode) || 'shelf';
-        var slug = (object && object.aic_slug) || '';
-        var query = (object && object.aic_query) || '';
-        var isMusic = !!(object && object.aic_is_music);
+        var mode = (object && object.yt_aic_mode) || 'shelf';
+        var slug = (object && object.yt_aic_slug) || '';
+        var query = (object && object.yt_aic_query) || '';
+        var isMusic = !!(object && object.yt_aic_is_music);
         var mods = getCardModules();
         var allCards = null;
+        var playlistCards = [];
+        var stream = null;
         var state = { currentPage: 1, hasMore: true, loading: false };
+
+        function compactStreamSeen(s) {
+            if (!s || s.seenCount <= 6000) return;
+            var keys = [];
+            for (var k in s.seenIds) {
+                if (isSafeKey(k) && Object.prototype.hasOwnProperty.call(s.seenIds, k)) keys.push(k);
+            }
+            var keepFrom = Math.floor(keys.length / 2);
+            var nextSeen = {};
+            var count = 0;
+            for (var i = keepFrom; i < keys.length; i++) {
+                nextSeen[keys[i]] = true;
+                count++;
+            }
+            s.seenIds = nextSeen;
+            s.seenTitles = {};
+            s.seenCount = count;
+        }
+
+        function pushUniqueToStream(s, cards) {
+            var added = 0;
+            if (!s || !cards || !cards.length) return 0;
+            for (var i = 0; i < cards.length; i++) {
+                var c = cards[i];
+                if (!c || !c.ytId || !isSafeKey(c.ytId)) continue;
+                var nt = normalizeTitle(c.title || c.name || '');
+                if (s.seenIds[c.ytId]) continue;
+                if (nt && isSafeKey(nt) && s.seenTitles[nt]) continue;
+                s.seenIds[c.ytId] = true;
+                s.seenCount++;
+                if (nt && isSafeKey(nt)) s.seenTitles[nt] = true;
+                if (c._raw) delete c._raw;
+                s.buffer.push(c);
+                playlistCards.push(c);
+                if (playlistCards.length > 200) playlistCards.shift();
+                added++;
+            }
+            compactStreamSeen(s);
+            return added;
+        }
+
+        function ensureStream() {
+            if (stream) return stream;
+            var shelfDef = mode === 'query'
+                ? { id: 'search', isMusic: isMusic, queries: [trimStr(query)] }
+                : (findShelfById(slug) || SHELVES[0]);
+            var baseQ = shelfDef.queries || [];
+            stream = {
+                shelfDef: shelfDef,
+                queries: expandSectionQueries(baseQ, !!shelfDef.isMusic),
+                qIdx: 0,
+                continuation: '',
+                webPage: 1,
+                buffer: [],
+                seenIds: {},
+                seenTitles: {},
+                seenCount: 0,
+                emptyStreak: 0,
+                exhausted: false,
+                seededCache: false
+            };
+            if (mode === 'shelf') {
+                var cKey = (shelfDef.id || 'q') + '_' + getSettingFilterMode() + '_' + getLampaLang();
+                var cached = getCachedShelf(cKey);
+                if (cached && cached.length) {
+                    pushUniqueToStream(stream, cached.slice());
+                    stream.seededCache = true;
+                    stream.qIdx = Math.min(2, stream.queries.length);
+                }
+            }
+            if (!stream.queries.length || stream.qIdx >= stream.queries.length) {
+                stream.exhausted = true;
+            }
+            return stream;
+        }
 
         function buildTilesForMode() {
             var out = [];
@@ -3018,8 +4308,8 @@
                     out.push({
                         id: 'yt_aic_st_' + i,
                         is_tile: true,
-                        aic_mode: 'creator_query',
-                        aic_query: st.query,
+                        yt_aic_mode: 'creator_query',
+                        yt_aic_query: st.query,
                         title: st.name,
                         name: st.name,
                         subtitle: st.handle,
@@ -3034,8 +4324,8 @@
                     out.push({
                         id: 'yt_aic_fest_' + i,
                         is_tile: true,
-                        aic_mode: 'creator_query',
-                        aic_query: f.query,
+                        yt_aic_mode: 'creator_query',
+                        yt_aic_query: f.query,
                         title: f.name,
                         name: f.name,
                         params: { module: mods }
@@ -3049,8 +4339,8 @@
                     out.push({
                         id: 'yt_aic_gi_' + s.id,
                         is_tile: true,
-                        aic_mode: 'shelf',
-                        aic_slug: s.id,
+                        yt_aic_mode: 'shelf',
+                        yt_aic_slug: s.id,
                         title: tr(s.titleKey, s.fallback),
                         name: tr(s.titleKey, s.fallback),
                         params: { module: mods }
@@ -3061,12 +4351,12 @@
             if (mode === 'music_index') {
                 for (i = 0; i < SHELVES.length; i++) {
                     var ms = SHELVES[i];
-                    if (!ms.isMusic) continue;
+                    if (!ms.musicCategory) continue;
                     out.push({
                         id: 'yt_aic_mi_' + ms.id,
                         is_tile: true,
-                        aic_mode: 'shelf',
-                        aic_slug: ms.id,
+                        yt_aic_mode: 'shelf',
+                        yt_aic_slug: ms.id,
                         title: tr(ms.titleKey, ms.fallback),
                         name: tr(ms.titleKey, ms.fallback),
                         params: { module: mods }
@@ -3105,24 +4395,75 @@
                     allCards = getRecentList();
                     return allCards.length ? slicePage() : (state.loading = false, state.hasMore = false, fail());
                 }
-                if (mode === 'query') {
-                    fetchSearchQuery(query, isMusic, function (err, cards) {
-                        if (err || !cards || !cards.length) { state.loading = false; state.hasMore = false; return fail(); }
-                        allCards = cards;
-                        slicePage();
-                    });
-                    return;
+
+                var s = ensureStream();
+                var guard = 0;
+
+                function emitBuffered() {
+                    var chunk = s.buffer.splice(0, CARDS_PER_PAGE);
+                    state.loading = false;
+                    if (!chunk.length) {
+                        state.hasMore = false;
+                        return fail();
+                    }
+                    for (var c = 0; c < chunk.length; c++) chunk[c].params = { module: mods };
+                    state.currentPage = pageToLoad + 1;
+                    state.hasMore = s.buffer.length > 0 || !s.exhausted;
+                    done({ results: chunk, total_pages: state.hasMore ? 1000 : pageToLoad });
                 }
-                var shelfDef = findShelfById(slug) || SHELVES[0];
-                fetchShelfCards(shelfDef, function (err, cards) {
-                    if (err || !cards || !cards.length) { state.loading = false; state.hasMore = false; return fail(); }
-                    allCards = cards;
-                    slicePage();
-                });
+
+                function step() {
+                    if (s.buffer.length >= CARDS_PER_PAGE || s.exhausted || guard >= 10) {
+                        return emitBuffered();
+                    }
+                    if (s.qIdx >= s.queries.length) {
+                        s.exhausted = true;
+                        return emitBuffered();
+                    }
+                    guard++;
+                    var curQ = s.queries[s.qIdx];
+                    var tvMode = isTvOrAndroid();
+                    var tokenOrPage = tvMode ? s.continuation : s.webPage;
+                    ytSearchPage(curQ, tokenOrPage, function (err, res) {
+                        var added = 0;
+                        if (!err && res && res.items && res.items.length) {
+                            var filtered = filterAndScoreShelf(res.items, s.shelfDef, {
+                                mode: getSettingFilterMode(),
+                                isMusic: !!s.shelfDef.isMusic
+                            });
+                            added = pushUniqueToStream(s, filtered);
+                        }
+                        if (added > 0) s.emptyStreak = 0;
+                        else s.emptyStreak++;
+
+                        if (tvMode) {
+                            if (!err && res && res.continuation) {
+                                s.continuation = res.continuation;
+                            } else {
+                                s.qIdx++;
+                                s.continuation = '';
+                            }
+                        } else {
+                            if (!err && res && res.items && res.items.length >= 5 && s.webPage < 8) {
+                                s.webPage++;
+                            } else {
+                                s.qIdx++;
+                                s.webPage = 1;
+                            }
+                        }
+
+                        if (s.qIdx >= s.queries.length || s.emptyStreak >= 6) {
+                            s.exhausted = true;
+                        }
+                        step();
+                    });
+                }
+
+                step();
             }, pause);
         }
 
-        bindCategoryScroll(comp, loadChunk, state, function () { return allCards; });
+        bindCategoryScroll(comp, loadChunk, state, function () { return allCards || playlistCards; });
         return comp;
     }
 
@@ -3206,6 +4547,16 @@
         inner.appendChild(hintEl);
 
         this.html.appendChild(inner);
+        this._kaSession = {
+            destroyed: false,
+            state: 1,
+            prevScreensaverEnabled: false,
+            screensaverDisabled: false,
+            keepAliveTimer: null,
+            wakeLock: null,
+            visibilityHandler: null
+        };
+        acquirePlaybackKeepAlive(this._kaSession);
         this.activity.loader(false);
     };
 
@@ -3218,6 +4569,11 @@
     };
 
     WatchPage.prototype.killFrame = function () {
+        if (this._kaSession) {
+            this._kaSession.destroyed = true;
+            releasePlaybackKeepAlive(this._kaSession);
+            this._kaSession = null;
+        }
         if (this.iframe) {
             try { this.iframe.src = 'about:blank'; } catch (e) {}
             if (this.iframe.parentNode) this.iframe.parentNode.removeChild(this.iframe);
@@ -3419,6 +4775,8 @@
         normalizeTitle: normalizeTitle,
         isShortItem: isShortItem,
         isHiddenMinimalBlocked: isHiddenMinimalBlocked,
+        isExcludedTechno: isExcludedTechno,
+        applyCaptions: applyCaptions,
         isSlopOrTutorial: isSlopOrTutorial,
         scoreCandidate: scoreCandidate,
         filterAndScoreShelf: filterAndScoreShelf,
@@ -3445,6 +4803,9 @@
         saveRecentCard: saveRecentCard,
         getDynamicWhitelist: getDynamicWhitelist,
         recordDynamicWhitelistHit: recordDynamicWhitelistHit,
+        extractYtInitialData: extractYtInitialData,
+        xhrGetText: xhrGetText,
+        ytSearchPage: ytSearchPage,
         parseInnertubeSearch: parseInnertubeSearch,
         SHELVES: SHELVES,
         WL_STUDIOS: WL_STUDIOS,
