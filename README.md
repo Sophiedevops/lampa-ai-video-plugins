@@ -17,10 +17,10 @@
 | `bilibili.js` | Bilibili (720p MP4) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/bilibili.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js` |
 | `dailymotion.js` | Dailymotion (HLS 1080p) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/dailymotion.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js` |
 | `huangguo.js` | Huangguo Drama 18+ (AI Shorts) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/huangguo.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js` |
-| `glutv.js` | Glu.tv AI Cinema | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
+| `glutv.js` | Glu.tv AI Cinema (`v3.1.1`, защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
 | `aiscenix.js` | Aiscenix AI (фильмы и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aiscenix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` |
-| `aifilmflix.js` | AIFilmFlix (ИИ-кино и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
-| `yt_aicinema.js` | AI Cinema YT (прямой каталог YouTube + ИИ-клипы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` |
+| `aifilmflix.js` | AIFilmFlix (`v2.0.1`, ИИ-кино, защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
+| `yt_aicinema.js` | AI Cinema YT (`v2.1.0`, каталог YouTube + CDN JSON, 25 полок) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` |
 
 ---
 
@@ -86,6 +86,7 @@
 - Поддержка всех **4 языков Lampa (`ru / uk / be / en`)**, цветные бейджи аудиодорожек (`RU / EN`, `VISUAL`, `EN`).
 - Упрощённые настройки на Android/ТВ (убраны лишние пустые поля `undefined`, режим `direct` по умолчанию; `CORS-прокси` отображается только в Desktop Web).
 - Адаптивное окно просмотра (`58vh` на мобильных и вертикальных экранах, чтобы в меню `⚙` сразу был виден пункт **«Звуковая дорожка»** без прокрутки), честная индикация доступных озвучек (`Озвучки: N (в ⚙ плеера)`) с подсказкой и поддержка опционального внешнего HLS/Gateway-резолвера (`glutv_hls_api` / `glutv_gateway_api`).
+- **Защита от сна и скринсейвера (`v3.1.1`):** во время воспроизведения во встроенном YouTube-оверлее и `WatchPage` автоматически блокируются `Lampa.Screensaver` и гашение экрана смартфона (`Screen Wake Lock API`), с гарантированным восстановлением при закрытии видео.
 
 **Ссылки для подключения (3 CDN-варианта):**
 - **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
@@ -125,6 +126,7 @@
   - 🪶 **Бережный режим (Low-RAM)** — для старых Smart TV / **LG webOS 2013**: H.264/AAC до `720p`, постеры `mqdefault.jpg`, лимит `12` карточек на полку, очистка кэша, DOM и `iframe` при выходе.
   - 🚀 **Полный режим** — без ограничений для современных Android TV и ПК: AV1 / VP9 / H.264 до `4K 2160p`, постеры `hqdefault.jpg`, `15` карточек на полку.
 - **Воспроизведение:** YouTube Innertube `IOS` / `ANDROID` + DASH MPD с автоподбором аудио и VTT-субтитров, Vimeo / Upload, встроенный `WatchPage` `iframe`-фолбэк, изолированная история просмотра `aif_recent_v1`.
+- **Защита от сна и скринсейвера (`v2.0.1`):** во время воспроизведения во встроенном YouTube-оверлее и `WatchPage` автоматически отключается `Lampa.Screensaver` и удерживается экран смартфона активным (`Screen Wake Lock API`), с корректным снятием на паузе/закрытии.
 
 **Ссылки для подключения (3 CDN-варианта):**
 - **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
@@ -136,22 +138,24 @@
 
 ---
 
-## 🌟 `yt_aicinema.js` — AI Cinema YT
+## 🌟 `yt_aicinema.js` — AI Cinema YT (`v2.1.0`)
 
-![AI Cinema YT](https://img.shields.io/badge/AI%20Cinema%20YT-Direct%20YouTube-E62117?style=flat-square)
+![AI Cinema YT](https://img.shields.io/badge/AI%20Cinema%20YT-v2.1.0%20%7C%20Direct%20YouTube-E62117?style=flat-square)
 
-- Прямой каталог качественного **ИИ-кино и анимированных ИИ-клипов с YouTube** без сторонних сайтов-агрегаторов (прямой опрос `youtubei/v1/search` + курируемые студии и фестивали).
-- **Верхние плитки навигации:** **Поиск**, **Новинки**, **Авторы / Студии**, **Фестивали**, **Жанры**, **ИИ-клипы**.
-- **Тематические полки:** **Недавно просмотренное** (своя изолированная лента вверху), **Фестивали и студии**, **Топ ИИ-кино**, **Новинки**, **Короткометражки**, **Полные фильмы (10+ мин)**, **Sci-Fi**, **Стимпанк**, **Фантастика / Аниме**, **ИИ-клипы: Deep House / Trance / Techno**.
-- **Quality Gate и анти-Shorts:** многоуровневый скоринг (`0..100`), жёсткий отсев YouTube Shorts, туториалов и спама, дедупликация по ID и названию, режимы фильтрации **Строгий** (`≥ 60`) и **Широкий** (`≥ 45`).
-- **Clean YouTube Overlay + язык Lampa:** встроенный оверлей без рамки YouTube (тач-кнопки `▶/❚❚`, `✕`, `-15с/+15с`, `CC`, `■ Стоп`, кликабельный прогресс-бар + пульт ТВ), стартовый предбуфер (`Выкл / 5 сек / 8 сек`), связка **язык Lampa = язык озвучки или субтитров** (приоритет `hl`, `cc_lang_pref`, `yt_aicinema_ytdlp_server`), маршрутизация по глобальной настройке плеера `Lampa.Storage.field('player')` и опциональный локальный `YT-DLP` шлюз для внешних плееров (Vimu / VLC).
-- **Изолированная история:** открытые ролики не попадают в общую историю Lampa и сохраняются только в собственной полке `yt_aic_recent_v1`.
+- Прямой каталог качественного **ИИ-кино, анимации и музыкальных ИИ-клипов с YouTube** без сторонних сайтов-агрегаторов.
+- **25 тематических полок:** Фестивали и студии, Топ ИИ-кино, Новинки, Короткометражки (4.5+ мин), Полные фильмы (10+ мин), **Музыка (3 полки: «Музыка», Электроника, Female Vocal Trance)** и **17 жанров** (Sci-Fi, Стимпанк, Киберпанк, Фэнтези, Анимация отдельно от Аниме, ASMR / Без слов, Ужасы и мистика, Триллер / Нуар, Драма, Экшен, Исторические и эпос, Космос и документальное, Комедия, Постапокалипсис и катастрофы, Романтика и мелодрама, Приключения и вестерн).
+- **Удобный интерфейс:** в шапке оставлена **только кнопка «Поиск»**, на всех полках справа сразу отображается кнопка **«Еще»**, а под каждой карточкой выводятся 2-строчное описание и метаданные (строго через `textContent`, без XSS).
+- **Быстрый старт (~0.8 с) через статический каталог CDN:** плагин загружает `yt_aicinema_catalog.json` (jsDelivr + `raw.githubusercontent.com` fallback, кэш 2 ч), который ежедневно обновляется через GitHub Actions (`update-yt-aicinema-catalog.yml`, `scripts/build_yt_aicinema_catalog.py`) по YouTube Atom RSS проверенных студий и Invidious с гейтом чистоты канала **≥ 85% ИИ-контента**.
+- **Precision-First отбор ИИ-контента:** жёсткий шлюз происхождения (`hasStrongAiProvenance`: генераторы Sora/Kling/Runway/Veo/Seedance/Higgsfield/Midjourney и др., формулы создания, технические подписи `Prompt:/Seed:`, верифицированные каналы), отсев обучалок, обзоров, научных конференций, панелей, обычных фильмов *про* ИИ, YouTube Shorts, плюс автоматический динамический чёрный список спам-каналов.
+- **Глубокий скролл 1000+ карточек и `UULF`/`PL` browse:** потоковый курсор по расширенным генератор-запросам (`continuation` на TV / Invidious `?page=1..8` в Web) + клиентский обход лент каналов `VLUULF...` (без Shorts) и плейлистов `VLPL...`.
+- **Чистый YouTube-оверлей, субтитры и защита от сна:** управление с тач-экрана и пульта ТВ, предбуфер старта (`0 / 5 / 8 с`), честный индикатор `CC` для всех 4 языков Lampa (`ru / uk / be / en`), блокировка `Lampa.Screensaver` и гашения экрана смартфона (`Screen Wake Lock API`) во время просмотра, изолированная история `yt_aic_recent_v1`.
+- **Архив предыдущей версии:** прежняя версия `v1.0.0` сохранена в репозитории под именем `yt_aicinema_old.js`.
 
 **Ссылки для подключения (3 CDN-варианта):**
-- **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
+- **Вариант 1 (jsDelivr CDN — рекомендуемая):**
+  `https://cdn.jsdelivr.net/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js`
+- **Вариант 2 (Githack CDN):**
   `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js`
-- **Вариант 2 (Statically CDN — резервный прокси):**
-  `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js`
 - **Вариант 3 (Прямая ссылка GitHub):**
   `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js`
 
