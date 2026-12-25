@@ -4,7 +4,7 @@
     if (window.glutv_lampa_plugin) return;
     window.glutv_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '3.1.0';
+    var PLUGIN_VERSION = '3.1.1';
     var SVC_NAME = 'glutv';
     var MENU_TITLE = 'Glu.tv AI';
     var HISTORY_SOURCE = 'glutv';
@@ -1284,11 +1284,112 @@
         } catch (e) {}
     }
 
+    function requestSessionWakeLock(session) {
+        if (!session || session.destroyed || session.wakeLock) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+                var req = navigator.wakeLock.request('screen');
+                if (req && typeof req.then === 'function') {
+                    req.then(function (sentinel) {
+                        if (!sentinel) return;
+                        if (session.destroyed) {
+                            try { if (typeof sentinel.release === 'function') sentinel.release(); } catch (er1) {}
+                            return;
+                        }
+                        session.wakeLock = sentinel;
+                        try {
+                            if (typeof sentinel.addEventListener === 'function') {
+                                sentinel.addEventListener('release', function () {
+                                    if (session.wakeLock === sentinel) session.wakeLock = null;
+                                });
+                            }
+                        } catch (er2) {}
+                    }, function () {});
+                }
+            }
+        } catch (e) {}
+    }
+
+    function releaseWakeLockOnly(session) {
+        if (!session || !session.wakeLock) return;
+        var wl = session.wakeLock;
+        session.wakeLock = null;
+        try {
+            if (typeof wl.release === 'function') wl.release();
+        } catch (e) {}
+    }
+
+    function acquirePlaybackKeepAlive(session) {
+        if (!session || session.destroyed) return;
+        try {
+            if (typeof window !== 'undefined' && window.Lampa && Lampa.Screensaver) {
+                if (!session.screensaverDisabled) {
+                    session.prevScreensaverEnabled = !!Lampa.Screensaver.enabled;
+                    session.screensaverDisabled = true;
+                }
+                if (typeof Lampa.Screensaver.stop === 'function') Lampa.Screensaver.stop();
+                if (typeof Lampa.Screensaver.disable === 'function') Lampa.Screensaver.disable();
+                if (typeof Lampa.Screensaver.resetTimer === 'function') Lampa.Screensaver.resetTimer();
+            }
+        } catch (es) {}
+
+        if (!session.keepAliveTimer) {
+            session.keepAliveTimer = setInterval(function () {
+                if (session.destroyed) return;
+                try {
+                    if (typeof window !== 'undefined' && window.Lampa && Lampa.Screensaver) {
+                        if (typeof Lampa.Screensaver.stop === 'function') Lampa.Screensaver.stop();
+                        if (typeof Lampa.Screensaver.disable === 'function') Lampa.Screensaver.disable();
+                        if (typeof Lampa.Screensaver.resetTimer === 'function') Lampa.Screensaver.resetTimer();
+                    }
+                } catch (ek) {}
+            }, 25000);
+        }
+
+        if (!session.visibilityHandler && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            session.visibilityHandler = function () {
+                if (!document.hidden && !session.destroyed && (session.state === 1 || session.state === 3)) {
+                    requestSessionWakeLock(session);
+                }
+            };
+            try { document.addEventListener('visibilitychange', session.visibilityHandler, false); } catch (ev) {}
+        }
+
+        requestSessionWakeLock(session);
+    }
+
+    function releasePlaybackKeepAlive(session) {
+        if (!session) return;
+        if (session.keepAliveTimer) {
+            clearInterval(session.keepAliveTimer);
+            session.keepAliveTimer = null;
+        }
+        if (session.visibilityHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+            try { document.removeEventListener('visibilitychange', session.visibilityHandler, false); } catch (ev) {}
+            session.visibilityHandler = null;
+        }
+        releaseWakeLockOnly(session);
+        if (session.screensaverDisabled) {
+            session.screensaverDisabled = false;
+            try {
+                if (typeof window !== 'undefined' && window.Lampa && Lampa.Screensaver) {
+                    if (session.prevScreensaverEnabled && typeof Lampa.Screensaver.enable === 'function') {
+                        Lampa.Screensaver.enable();
+                    }
+                    if (typeof Lampa.Screensaver.resetTimer === 'function') {
+                        Lampa.Screensaver.resetTimer();
+                    }
+                }
+            } catch (er) {}
+        }
+    }
+
     function closeCleanYtOverlay(restoreController) {
         var session = active_yt_overlay;
         if (!session) return;
         active_yt_overlay = null;
         session.destroyed = true;
+        releasePlaybackKeepAlive(session);
 
         if (session.prebufTimer) {
             clearInterval(session.prebufTimer);
@@ -1527,6 +1628,11 @@
             hudTimer: null,
             progressTimer: null,
             resizeHandler: null,
+            prevScreensaverEnabled: false,
+            screensaverDisabled: false,
+            keepAliveTimer: null,
+            wakeLock: null,
+            visibilityHandler: null,
             prevController: prevCtrl || 'content',
             destroyed: false
         };
@@ -1853,6 +1959,7 @@
 
         document.body.appendChild(overlay);
         registerController();
+        acquirePlaybackKeepAlive(session);
         updateBadgeText();
         updateControlsState();
 
@@ -1917,6 +2024,7 @@
                             var st = (ev && typeof ev.data === 'number') ? ev.data : -1;
                             session.state = st;
                             if (st === 1) {
+                                acquirePlaybackKeepAlive(session);
                                 if (session.prebufSec > 0 && !session.prebufStarted && !session.prebufDone) {
                                     startPrebuf();
                                     return;
@@ -1925,9 +2033,13 @@
                                     setStatus('');
                                     scheduleHudHide();
                                 }
+                            } else if (st === 3) {
+                                acquirePlaybackKeepAlive(session);
                             } else if (st === 2) {
+                                releaseWakeLockOnly(session);
                                 if (!session.prebufRunning) showHud(false);
                             } else if (st === 0) {
+                                releaseWakeLockOnly(session);
                                 if (session.index >= 0 && session.index + 1 < session.playlist.length) {
                                     openCleanYtPlayer(session.playlist[session.index + 1], session.playlist);
                                 } else {
@@ -2653,6 +2765,16 @@
         inner.appendChild(hintEl);
 
         this.html.appendChild(inner);
+        this._kaSession = {
+            destroyed: false,
+            state: 1,
+            prevScreensaverEnabled: false,
+            screensaverDisabled: false,
+            keepAliveTimer: null,
+            wakeLock: null,
+            visibilityHandler: null
+        };
+        acquirePlaybackKeepAlive(this._kaSession);
         this.activity.loader(false);
     };
 
@@ -2665,6 +2787,11 @@
     };
 
     WatchPage.prototype.killFrame = function () {
+        if (this._kaSession) {
+            this._kaSession.destroyed = true;
+            releasePlaybackKeepAlive(this._kaSession);
+            this._kaSession = null;
+        }
         if (this.iframe) {
             try { this.iframe.src = 'about:blank'; } catch (e) {}
             if (this.iframe.parentNode) this.iframe.parentNode.removeChild(this.iframe);
