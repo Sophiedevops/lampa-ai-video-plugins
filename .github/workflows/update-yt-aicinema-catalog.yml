@@ -1,0 +1,61 @@
+name: Update YT AI Cinema Catalog
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: yt-aicinema-catalog
+  cancel-in-progress: true
+
+jobs:
+  build-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build yt_aicinema_catalog.json
+        run: python scripts/build_yt_aicinema_catalog.py
+
+      - name: Validate generated catalog JSON
+        run: |
+          python -c "
+          import json, re, sys
+          data = json.load(open('yt_aicinema_catalog.json', encoding='utf-8'))
+          assert data.get('version') == 1, 'bad version'
+          assert isinstance(data.get('channels'), list), 'bad channels'
+          assert isinstance(data.get('shelves'), dict), 'bad shelves'
+          id_re = re.compile(r'^[A-Za-z0-9_-]{11}$')
+          total = 0
+          for sid, items in data['shelves'].items():
+              assert isinstance(items, list), f'bad shelf {sid}'
+              for it in items:
+                  assert id_re.match(str(it.get('id', ''))), f'bad id in {sid}'
+                  total += 1
+          assert total >= 50, f'too few items: {total}'
+          print(f'Catalog validated: {total} entries, {len(data[\"channels\"])} channels')
+          "
+
+      - name: Commit and push updated catalog
+        run: |
+          if git diff --quiet yt_aicinema_catalog.json; then
+            echo "No catalog changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add yt_aicinema_catalog.json
+          git commit -m "chore: update yt_aicinema_catalog.json"
+          git push
