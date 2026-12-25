@@ -8,9 +8,11 @@
   <img src="https://img.shields.io/badge/Category-AI%20Video-722ED1?style=flat-square" alt="AI Video">
 </p>
 
-Набор из **7 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
+Набор из **6 ES5-плагинов** для медиацентра [Lampa](https://github.com/yumata/lampa) (**Android TV / Smart TV / Desktop Web / Vimu**), построенных по единой безопасной архитектуре `vkvideo.js`.
 
-## ⚡ Быстрая установка (все 7 плагинов)
+> 🎬 Плагин **AI Cinema YT (`yt_aicinema.js`)** перенесён в отдельный репозиторий: **[Sophiedevops/lampa-yt-aicinema](https://github.com/Sophiedevops/lampa-yt-aicinema)**.
+
+## ⚡ Быстрая установка (все 6 плагинов)
 
 | Плагин | Описание | Githack CDN (основная) | Statically CDN (резерв) | GitHub Raw |
 | :--- | :--- | :--- | :--- | :--- |
@@ -20,7 +22,6 @@
 | `glutv.js` | Glu.tv AI Cinema (`v3.1.1`, защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
 | `aiscenix.js` | Aiscenix AI (фильмы и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aiscenix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` |
 | `aifilmflix.js` | AIFilmFlix (`v2.0.1`, ИИ-кино, защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
-| `yt_aicinema.js` | AI Cinema YT (`v2.1.0`, каталог YouTube + CDN JSON, 25 полок) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js` |
 
 ---
 
@@ -138,34 +139,11 @@
 
 ---
 
-## 🌟 `yt_aicinema.js` — AI Cinema YT (`v2.1.0`)
-
-![AI Cinema YT](https://img.shields.io/badge/AI%20Cinema%20YT-v2.1.0%20%7C%20Direct%20YouTube-E62117?style=flat-square)
-
-- Прямой каталог качественного **ИИ-кино, анимации и музыкальных ИИ-клипов с YouTube** без сторонних сайтов-агрегаторов.
-- **25 тематических полок:** Фестивали и студии, Топ ИИ-кино, Новинки, Короткометражки (4.5+ мин), Полные фильмы (10+ мин), **Музыка (3 полки: «Музыка», Электроника, Female Vocal Trance)** и **17 жанров** (Sci-Fi, Стимпанк, Киберпанк, Фэнтези, Анимация отдельно от Аниме, ASMR / Без слов, Ужасы и мистика, Триллер / Нуар, Драма, Экшен, Исторические и эпос, Космос и документальное, Комедия, Постапокалипсис и катастрофы, Романтика и мелодрама, Приключения и вестерн).
-- **Удобный интерфейс:** в шапке оставлена **только кнопка «Поиск»**, на всех полках справа сразу отображается кнопка **«Еще»**, а под каждой карточкой выводятся 2-строчное описание и метаданные (строго через `textContent`, без XSS).
-- **Быстрый старт (~0.8 с) через статический каталог CDN:** плагин загружает `yt_aicinema_catalog.json` (jsDelivr + `raw.githubusercontent.com` fallback, кэш 2 ч), который ежедневно обновляется через GitHub Actions (`update-yt-aicinema-catalog.yml`, `scripts/build_yt_aicinema_catalog.py`) по YouTube Atom RSS проверенных студий и Invidious с гейтом чистоты канала **≥ 85% ИИ-контента**.
-- **Precision-First отбор ИИ-контента:** жёсткий шлюз происхождения (`hasStrongAiProvenance`: генераторы Sora/Kling/Runway/Veo/Seedance/Higgsfield/Midjourney и др., формулы создания, технические подписи `Prompt:/Seed:`, верифицированные каналы), отсев обучалок, обзоров, научных конференций, панелей, обычных фильмов *про* ИИ, YouTube Shorts, плюс автоматический динамический чёрный список спам-каналов.
-- **Глубокий скролл 1000+ карточек и `UULF`/`PL` browse:** потоковый курсор по расширенным генератор-запросам (`continuation` на TV / Invidious `?page=1..8` в Web) + клиентский обход лент каналов `VLUULF...` (без Shorts) и плейлистов `VLPL...`.
-- **Чистый YouTube-оверлей, субтитры и защита от сна:** управление с тач-экрана и пульта ТВ, предбуфер старта (`0 / 5 / 8 с`), честный индикатор `CC` для всех 4 языков Lampa (`ru / uk / be / en`), блокировка `Lampa.Screensaver` и гашения экрана смартфона (`Screen Wake Lock API`) во время просмотра, изолированная история `yt_aic_recent_v1`.
-- **Архив предыдущей версии:** прежняя версия `v1.0.0` сохранена в репозитории под именем `yt_aicinema_old.js`.
-
-**Ссылки для подключения (3 CDN-варианта):**
-- **Вариант 1 (jsDelivr CDN — рекомендуемая):**
-  `https://cdn.jsdelivr.net/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema.js`
-- **Вариант 2 (Githack CDN):**
-  `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js`
-- **Вариант 3 (Прямая ссылка GitHub):**
-  `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema.js`
-
----
-
 ## 🔐 Нативный транспорт и безопасность
 
 - 🛡️ **Android TV / Smart TV:** запросы идут через нативный HTTP-транспорт (`Lampa.Reguest().native()`) без `jsonp` и без `eval`.
 - 🔒 **Защита от XSS и инъекций:** строгое экранирование и санитизация метаданных (`esc()` / `stripHtml()` / `sanitizeText()`), валидация ссылок (`safeHttpUrl()`), белый список доменов (`isAllowedHost`), лимит размера ответа (`1 МБ`) и `sandbox` для резервных `iframe`.
-- 🕓 **Изолированная история просмотра:** карточки всех 7 плагинов не засоряют общую историю Lampa — у каждого плагина своя полка **«Недавно просмотренное»**.
+- 🕓 **Изолированная история просмотра:** карточки всех 6 плагинов не засоряют общую историю Lampa — у каждого плагина своя полка **«Недавно просмотренное»**.
 - ⚙️ **Строгий ES5:** полная совместимость со старыми WebView (включая Android 7.x).
 - 🔇 **Субтитры по умолчанию отключены** (`subtitles: []` + отключение `textTracks`), антифрод-паузы при скролле.
 - 📌 **Аккуратное меню:** все плагины добавляются в конец основного списка (выше «Настройки» / «Консоль»).
