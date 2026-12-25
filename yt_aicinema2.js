@@ -4,7 +4,7 @@
     if (window.yt_aicinema2_lampa_plugin) return;
     window.yt_aicinema2_lampa_plugin = true;
 
-    var PLUGIN_VERSION = '2.0.3';
+    var PLUGIN_VERSION = '2.1.0';
     var SVC_NAME = 'yt_aicinema2';
     var MENU_TITLE = 'AI Cinema YT 2';
     var HISTORY_SOURCE = 'yt_aicinema2';
@@ -14,7 +14,7 @@
     var DYN_WL_LIMIT = 60;
     var DYN_BL_KEY = 'yt_aic2_dyn_bl_v1';
     var DYN_BL_LIMIT = 120;
-    var SHELF_CACHE_KEY = 'yt_aic2_shelf_cache_v2';
+    var SHELF_CACHE_KEY = 'yt_aic2_shelf_cache_v3';
     var SHELF_CACHE_LIMIT = 18;
     var SHELF_CACHE_TTL = 6 * 60 * 60 * 1000;
     var META_CACHE_KEY = 'yt_aic2_meta_cache_v1';
@@ -22,7 +22,15 @@
     var META_CACHE_TTL = 24 * 60 * 60 * 1000;
 
     var YT_SEARCH_URL = 'https://www.youtube.com/youtubei/v1/search?prettyPrint=false';
+    var YT_BROWSE_URL = 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false';
     var YT_PLAYER_URL = 'https://www.youtube.com/youtubei/v1/player?prettyPrint=false';
+    var CATALOG_URLS = [
+        'https://cdn.jsdelivr.net/gh/Sophiedevops/lampa-ai-video-plugins@main/yt_aicinema_catalog.json',
+        'https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/yt_aicinema_catalog.json'
+    ];
+    var CATALOG_CACHE_KEY = 'yt_aic2_cdn_cat_v1';
+    var CATALOG_CACHE_TTL = 2 * 60 * 60 * 1000;
+    var CATALOG_TIMEOUT_MS = 6000;
     var YT_VIDEO_FILTER_PARAMS = 'EgIQAQ%3D%3D';
     var PROXY_FALLBACKS = [
         'https://api.allorigins.win/raw?url=',
@@ -44,13 +52,16 @@
 
     var TIMEOUT_MS = 15000;
     var CASCADE_TIMEOUT_MS = 4500;
-    var QUEUE_INTERVAL_MS = 1200;
+    var QUEUE_INTERVAL_MS = 500;
     var SCROLL_PAUSE_MS = 500;
     var MAX_PAGES_PER_SHELF = 3;
     var SHELF_BATCH_SIZE = 3;
     var CARDS_PER_PAGE = 20;
 
     var YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+    var UC_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
+    var PL_ID_RE = /^(?:PL|UU|UULF)[A-Za-z0-9_-]{10,64}$/;
+    var CTRL_CHAR_RE = /[\x00-\x1f\x7f-\x9f]+/g;
     var ALLOWED_HOSTS = [
         'youtube.com',
         'www.youtube.com',
@@ -322,6 +333,7 @@
         '.card--yt-aic2 .card__view { padding-bottom: 56.25%; margin-bottom: 0.7em; }',
         '.card--yt-aic2 .card__img { object-fit: cover; }',
         '.card--yt-aic2 .card__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; max-height: 2.6em; }',
+        '.card__ytAic2-desc { margin-top: 0.28em; font-size: 0.78em; line-height: 1.28; max-height: 2.56em; height: 2.56em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; opacity: 0.72; color: #fff; }',
         '.card__ytAic2-badge { position: absolute; left: 0.6em; bottom: 0.6em; padding: 0.2em 0.45em; border-radius: 0.4em; background: rgba(0, 0, 0, 0.8); font-size: 0.76em; font-weight: 700; line-height: 1.2; color: #fff; pointer-events: none; z-index: 2; }',
         '.card__ytAic2-badge--dur { left: auto; right: 0.6em; bottom: 0.6em; }',
         '.card__ytAic2-badge--wl { left: 0.6em; top: 0.6em; bottom: auto; background: rgba(16, 185, 129, 0.9); }',
@@ -458,6 +470,11 @@
     var mem_meta_cache = {};
     var dyn_wl_mem = null;
     var dyn_bl_mem = null;
+    var cdn_catalog_mem = null;
+    var cdn_catalog_ts = 0;
+    var cdn_catalog_inflight = false;
+    var cdn_catalog_cbs = [];
+    var cdn_trusted_channels = {};
     var opened_yt_ids = {};
     var card_modules = null;
     var play_lock_until = 0;
@@ -925,6 +942,20 @@
         return false;
     }
 
+    function isTrustedCdnChannel(item) {
+        if (!item || !item.channelId) return false;
+        var cid = String(item.channelId);
+        return isSafeKey(cid) && !!cdn_trusted_channels[cid];
+    }
+
+    function cleanDescText(raw, maxLen) {
+        var lim = maxLen || 140;
+        var s = stripTags(String(raw == null ? '' : raw)).replace(CTRL_CHAR_RE, ' ').replace(/\s+/g, ' ');
+        s = trimStr(s);
+        if (s.length > lim) s = trimStr(s.substring(0, lim - 1)) + '…';
+        return s;
+    }
+
     function hasStrongAiProvenance(item) {
         if (!item) return false;
         var titleDesc = String(item.title || '') + ' ' + String(item.desc || '');
@@ -934,6 +965,7 @@
         if (AI_CREATION_RE.test(titleDesc)) return true;
         if (AI_TECH_SIG_RE.test(titleDesc)) return true;
         if (AI_CHANNEL_RE.test(ch)) return true;
+        if (isTrustedCdnChannel(item)) return true;
         if (isCuratedWhitelistChannel(item)) return true;
         return false;
     }
@@ -1250,14 +1282,17 @@
                 recordDynamicBlacklistHit(item);
                 continue;
             }
-            if (mode !== 'wide') {
-                if (!hasStrongAiProvenance(item)) continue;
-            } else {
-                var tdBlob = String(item.title || '') + ' ' + String(item.desc || '');
-                if (!hasStrongAiProvenance(item) && !AI_RELEVANCE_RE.test(tdBlob)) continue;
+            if (!o.trustedSource) {
+                if (mode !== 'wide') {
+                    if (!hasStrongAiProvenance(item)) continue;
+                } else {
+                    var tdBlob = String(item.title || '') + ' ' + String(item.desc || '');
+                    if (!hasStrongAiProvenance(item) && !AI_RELEVANCE_RE.test(tdBlob)) continue;
+                }
             }
 
             var sc = scoreCandidate(item, sDef);
+            if (o.trustedSource && sc < threshold) sc = threshold;
             if (sc < threshold) continue;
 
             var card = {};
@@ -1320,6 +1355,7 @@
                 lengthText: c.lengthText || '',
                 viewCount: c.viewCount || 0,
                 publishedText: c.publishedText || '',
+                desc: cleanDescText(c.desc || '', 140),
                 isHd: !!c.isHd,
                 hasCaptions: !!c.hasCaptions,
                 isWl: !!c.isWl,
@@ -2038,6 +2074,329 @@
         return out;
     }
 
+    function sanitizeCdnCatalog(raw) {
+        if (!raw || typeof raw !== 'object' || raw.version !== 1) return null;
+        if (!raw.shelves || typeof raw.shelves !== 'object') return null;
+
+        var channels = {};
+        if (Array.isArray(raw.channels)) {
+            for (var ci = 0; ci < raw.channels.length && ci < 2000; ci++) {
+                var ch = raw.channels[ci];
+                if (!ch || typeof ch !== 'object') continue;
+                var cid = String(ch.id || '');
+                if (!UC_ID_RE.test(cid) || !isSafeKey(cid)) continue;
+                channels[cid] = cleanDescText(ch.name || cid, 64);
+            }
+        }
+
+        var shelves = {};
+        var total = 0;
+        for (var sid in raw.shelves) {
+            if (!isSafeKey(sid) || !Object.prototype.hasOwnProperty.call(raw.shelves, sid)) continue;
+            var arr = raw.shelves[sid];
+            if (!Array.isArray(arr)) continue;
+            var out = [];
+            for (var i = 0; i < arr.length && i < 60; i++) {
+                var it = arr[i];
+                if (!it || typeof it !== 'object') continue;
+                var vid = String(it.id || '');
+                if (!YT_ID_RE.test(vid) || !isSafeKey(vid)) continue;
+                var title = cleanDescText(it.t || vid, 140) || vid;
+                var cname = cleanDescText(it.c || '', 64);
+                var icid = String(it.cid || '');
+                if (icid && !UC_ID_RE.test(icid)) icid = '';
+                var lenSec = parseInt(it.l, 10) || 0;
+                if (lenSec > 0 && lenSec < 90) continue;
+                var views = parseInt(it.v, 10) || 0;
+                var desc = cleanDescText(it.d || '', 140);
+                if (!desc && cname) {
+                    desc = cname + (lenSec > 0 ? (' · ' + formatTime(lenSec)) : '');
+                }
+                var poster = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
+                out.push({
+                    id: vid,
+                    ytId: vid,
+                    source: HISTORY_SOURCE,
+                    _yt_aicinema2: true,
+                    title: title,
+                    name: title,
+                    channel: cname,
+                    channelId: icid,
+                    channelHandle: '',
+                    desc: desc,
+                    lengthSeconds: lenSec,
+                    lengthText: lenSec > 0 ? formatTime(lenSec) : '',
+                    viewCount: views,
+                    viewCountText: views ? String(views) : '',
+                    publishedText: cleanDescText(it.p || '', 32),
+                    isHd: !!it.hd,
+                    hasCaptions: false,
+                    isWl: !!it.wl || !!(icid && isSafeKey(icid) && channels[icid]),
+                    isMusic: !!it.m,
+                    score: it.wl ? 85 : 75,
+                    img: poster,
+                    poster: poster,
+                    background: poster
+                });
+                total++;
+            }
+            if (out.length) shelves[sid] = out;
+        }
+        if (total === 0) return null;
+        return { version: 1, channels: channels, shelves: shelves, total: total };
+    }
+
+    function applyCdnTrustedChannels(cat) {
+        if (!cat || !cat.channels) return;
+        for (var cid in cat.channels) {
+            if (isSafeKey(cid) && Object.prototype.hasOwnProperty.call(cat.channels, cid) && UC_ID_RE.test(cid)) {
+                cdn_trusted_channels[cid] = cat.channels[cid];
+            }
+        }
+    }
+
+    function loadCdnCatalog(callback) {
+        var now = Date.now();
+        if (cdn_catalog_mem && (now - cdn_catalog_ts) < CATALOG_CACHE_TTL) {
+            return callback(cdn_catalog_mem);
+        }
+
+        var cached = storageGet(CATALOG_CACHE_KEY, null);
+        if (typeof cached === 'string') cached = safeJsonParse(cached, null);
+        if (cached && typeof cached === 'object' && cached.ts && (now - cached.ts) < CATALOG_CACHE_TTL && cached.data) {
+            var validCached = sanitizeCdnCatalog(cached.data);
+            if (validCached) {
+                cdn_catalog_mem = validCached;
+                cdn_catalog_ts = cached.ts;
+                applyCdnTrustedChannels(validCached);
+                return callback(validCached);
+            }
+        }
+
+        cdn_catalog_cbs.push(callback);
+        if (cdn_catalog_inflight) return;
+        cdn_catalog_inflight = true;
+
+        var uIdx = 0;
+        function flush(cat) {
+            var cbs = cdn_catalog_cbs.slice();
+            cdn_catalog_cbs = [];
+            cdn_catalog_inflight = false;
+            for (var k = 0; k < cbs.length; k++) {
+                try { cbs[k](cat); } catch (e) {}
+            }
+        }
+
+        function tryNext() {
+            if (uIdx >= CATALOG_URLS.length) {
+                cdn_catalog_ts = Date.now() - CATALOG_CACHE_TTL + 120000;
+                return flush(null);
+            }
+            var url = CATALOG_URLS[uIdx++];
+            xhrGetText(url, CATALOG_TIMEOUT_MS, function (err, text) {
+                if (!err && text) {
+                    var parsed = safeJsonParse(text, null);
+                    var clean = sanitizeCdnCatalog(parsed);
+                    if (clean) {
+                        cdn_catalog_mem = clean;
+                        cdn_catalog_ts = Date.now();
+                        applyCdnTrustedChannels(clean);
+                        storageSet(CATALOG_CACHE_KEY, { ts: cdn_catalog_ts, data: parsed });
+                        return flush(clean);
+                    }
+                }
+                tryNext();
+            });
+        }
+        tryNext();
+    }
+
+    function toBrowseId(id) {
+        var s = trimStr(String(id || ''));
+        if (!s) return '';
+        if (s.indexOf('VL') === 0) {
+            var rest = s.substring(2);
+            return PL_ID_RE.test(rest) ? s : '';
+        }
+        if (UC_ID_RE.test(s)) return 'VLUULF' + s.substring(2);
+        if (PL_ID_RE.test(s)) return 'VL' + s;
+        return '';
+    }
+
+    function cleanPlaylistIdForWeb(id) {
+        var s = trimStr(String(id || ''));
+        if (s.indexOf('VL') === 0) s = s.substring(2);
+        if (UC_ID_RE.test(s)) return 'UULF' + s.substring(2);
+        if (PL_ID_RE.test(s)) return s;
+        return '';
+    }
+
+    function findPlaylistContents(node, depth) {
+        var d = depth || 0;
+        if (!node || typeof node !== 'object' || d > 18) return null;
+        if (node.playlistVideoListRenderer && Array.isArray(node.playlistVideoListRenderer.contents)) {
+            return node.playlistVideoListRenderer.contents;
+        }
+        if (Array.isArray(node)) {
+            for (var i = 0; i < node.length; i++) {
+                var r = findPlaylistContents(node[i], d + 1);
+                if (r) return r;
+            }
+        } else {
+            for (var key in node) {
+                if (isSafeKey(key) && Object.prototype.hasOwnProperty.call(node, key)) {
+                    var found = findPlaylistContents(node[key], d + 1);
+                    if (found) return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    function extractBrowseToken(cir) {
+        var ep = cir && cir.continuationEndpoint;
+        if (!ep) return '';
+        if (ep.continuationCommand && ep.continuationCommand.token) {
+            return String(ep.continuationCommand.token);
+        }
+        if (ep.commandExecutorCommand && Array.isArray(ep.commandExecutorCommand.commands)) {
+            var cmds = ep.commandExecutorCommand.commands;
+            for (var i = 0; i < cmds.length; i++) {
+                if (cmds[i] && cmds[i].continuationCommand && cmds[i].continuationCommand.token) {
+                    return String(cmds[i].continuationCommand.token);
+                }
+            }
+        }
+        return '';
+    }
+
+    function parseBrowsePlaylist(json) {
+        var items = [];
+        var rawList = [];
+        var nextToken = '';
+        var i;
+
+        if (json && Array.isArray(json.onResponseReceivedActions)) {
+            for (i = 0; i < json.onResponseReceivedActions.length; i++) {
+                var act = json.onResponseReceivedActions[i];
+                if (act && act.appendContinuationItemsAction && Array.isArray(act.appendContinuationItemsAction.continuationItems)) {
+                    rawList = rawList.concat(act.appendContinuationItemsAction.continuationItems);
+                }
+            }
+        }
+        if (!rawList.length) {
+            rawList = findPlaylistContents(json, 0) || [];
+        }
+
+        for (i = 0; i < rawList.length; i++) {
+            var entry = rawList[i];
+            if (!entry) continue;
+            if (entry.playlistVideoRenderer) {
+                var vr = entry.playlistVideoRenderer;
+                var vid = String(vr.videoId || '');
+                if (!YT_ID_RE.test(vid) || !isSafeKey(vid) || vr.isPlayable === false) continue;
+                var title = getTextFromRuns(vr.title) || vid;
+                var ch = '';
+                var cid = '';
+                var handle = '';
+                if (vr.shortBylineText && vr.shortBylineText.runs && vr.shortBylineText.runs.length) {
+                    var run = vr.shortBylineText.runs[0];
+                    ch = stripTags(run.text || '');
+                    if (run.navigationEndpoint && run.navigationEndpoint.browseEndpoint) {
+                        cid = String(run.navigationEndpoint.browseEndpoint.browseId || '');
+                        handle = String(run.navigationEndpoint.browseEndpoint.canonicalBaseUrl || '');
+                    }
+                }
+                var lenSec = parseInt(vr.lengthSeconds, 10) || parseDurationText(getTextFromRuns(vr.lengthText));
+                var poster = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
+                items.push({
+                    id: vid,
+                    ytId: vid,
+                    source: HISTORY_SOURCE,
+                    _yt_aicinema2: true,
+                    title: title,
+                    name: title,
+                    channel: ch,
+                    channelId: cid,
+                    channelHandle: handle,
+                    verified: false,
+                    isHd: false,
+                    hasCaptions: false,
+                    badgeText: '',
+                    lengthText: lenSec > 0 ? formatTime(lenSec) : '',
+                    lengthSeconds: lenSec,
+                    viewCountText: '',
+                    viewCount: 0,
+                    publishedText: '',
+                    ageDays: 9999,
+                    desc: ch ? (ch + (lenSec > 0 ? (' · ' + formatTime(lenSec)) : '')) : '',
+                    thumbnails: [],
+                    img: poster,
+                    poster: poster,
+                    background: poster,
+                    _raw: entry
+                });
+            } else if (entry.continuationItemRenderer) {
+                var tok = extractBrowseToken(entry.continuationItemRenderer);
+                if (tok && !nextToken) nextToken = tok;
+            }
+        }
+        return { items: items, continuation: nextToken };
+    }
+
+    function ytBrowsePlaylist(idOrPlaylist, tokenOrPage, callback) {
+        if (!isTvOrAndroid()) {
+            var plWeb = cleanPlaylistIdForWeb(idOrPlaylist);
+            if (!plWeb) return callback(new Error('invalid playlist id'), { items: [], continuation: '' });
+            var pNum = (typeof tokenOrPage === 'number') ? tokenOrPage : (parseInt(tokenOrPage, 10) || 1);
+            if (pNum < 1) pNum = 1;
+            getInvidiousInstances(function (instances) {
+                var idx = 0;
+                function next() {
+                    if (idx >= instances.length) {
+                        return callback(new Error('invidious playlist failed'), { items: [], continuation: '' });
+                    }
+                    var url = instances[idx++] + '/api/v1/playlists/' + encodeURIComponent(plWeb) + (pNum > 1 ? ('?page=' + pNum) : '');
+                    xhrGetText(url, INVIDIOUS_TIMEOUT_MS, function (err, text) {
+                        if (!err && text) {
+                            var obj = safeJsonParse(text, null);
+                            if (obj && Array.isArray(obj.videos) && obj.videos.length) {
+                                return callback(null, parseInvidiousSearch(obj.videos));
+                            }
+                        }
+                        next();
+                    });
+                }
+                next();
+            });
+            return;
+        }
+
+        var continuation = (typeof tokenOrPage === 'string') ? tokenOrPage : '';
+        var lang = getLampaLang();
+        var body = {
+            context: {
+                client: {
+                    clientName: 'WEB',
+                    clientVersion: '2.20261201.00.00',
+                    hl: lang,
+                    gl: lang === 'en' ? 'US' : lang.toUpperCase()
+                }
+            }
+        };
+        if (continuation) {
+            body.continuation = continuation;
+        } else {
+            var browseId = toBrowseId(idOrPlaylist);
+            if (!browseId) return callback(new Error('invalid browse id'), { items: [], continuation: '' });
+            body.browseId = browseId;
+        }
+        postInnertubeJson(YT_BROWSE_URL, body, TIMEOUT_MS, function (err, json) {
+            if (err || !json) return callback(err || new Error('browse failed'), { items: [], continuation: '' });
+            callback(null, parseBrowsePlaylist(json));
+        });
+    }
+
     function fetchShelfCards(shelfDef, callback, opts) {
         var o = opts || {};
         var mode = o.mode || getSettingFilterMode();
@@ -2048,40 +2407,55 @@
             if (cached && cached.length) return callback(null, cached.slice());
         }
 
-        var queries = shelfDef.queries || [];
-        if (!queries.length) return callback(null, []);
+        function runLiveSearch() {
+            var queries = shelfDef.queries || [];
+            if (!queries.length) return callback(null, []);
 
-        var rawItems = [];
-        var qIdx = 0;
-        var pageCount = 0;
+            var rawItems = [];
+            var qIdx = 0;
+            var pageCount = 0;
 
-        function finish() {
-            var filtered = filterAndScoreShelf(rawItems, shelfDef, { mode: mode, isMusic: !!shelfDef.isMusic });
-            if (filtered.length) {
-                saveCachedShelf(cacheKey, filtered);
-                for (var i = 0; i < Math.min(filtered.length, 15); i++) saveVideoMeta(filtered[i]);
+            function finish() {
+                var filtered = filterAndScoreShelf(rawItems, shelfDef, { mode: mode, isMusic: !!shelfDef.isMusic });
+                if (filtered.length) {
+                    saveCachedShelf(cacheKey, filtered);
+                    for (var i = 0; i < Math.min(filtered.length, 15); i++) saveVideoMeta(filtered[i]);
+                }
+                callback(null, filtered);
             }
-            callback(null, filtered);
+
+            function runNextQuery() {
+                if (qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
+                    return finish();
+                }
+                var q = queries[qIdx++];
+                pageCount++;
+                ytSearchPage(q, '', function (err, res) {
+                    if (!err && res && res.items && res.items.length) {
+                        for (var i = 0; i < res.items.length; i++) rawItems.push(res.items[i]);
+                    }
+                    if (rawItems.length >= 30 || qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
+                        finish();
+                    } else {
+                        runNextQuery();
+                    }
+                });
+            }
+            runNextQuery();
         }
 
-        function runNextQuery() {
-            if (qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
-                return finish();
-            }
-            var q = queries[qIdx++];
-            pageCount++;
-            ytSearchPage(q, '', function (err, res) {
-                if (!err && res && res.items && res.items.length) {
-                    for (var i = 0; i < res.items.length; i++) rawItems.push(res.items[i]);
+        if (!o.skipCatalog && shelfDef && shelfDef.id) {
+            loadCdnCatalog(function (cat) {
+                if (cat && cat.shelves && isSafeKey(shelfDef.id) && Array.isArray(cat.shelves[shelfDef.id]) && cat.shelves[shelfDef.id].length) {
+                    var list = cat.shelves[shelfDef.id].slice();
+                    saveCachedShelf(cacheKey, list);
+                    return callback(null, list);
                 }
-                if (rawItems.length >= 30 || qIdx >= queries.length || pageCount >= MAX_PAGES_PER_SHELF) {
-                    finish();
-                } else {
-                    runNextQuery();
-                }
+                runLiveSearch();
             });
+            return;
         }
-        runNextQuery();
+        runLiveSearch();
     }
 
     function fetchSearchQuery(query, isMusic, callback) {
@@ -3583,6 +3957,16 @@
                 bc.textContent = String(data.channel).substring(0, 22);
                 view.appendChild(bc);
             }
+            var descTxt = cleanDescText(data.desc || '', 140);
+            if (!descTxt && data.channel) {
+                descTxt = cleanDescText(data.channel + (data.lengthText ? (' · ' + data.lengthText) : ''), 140);
+            }
+            if (descTxt) {
+                var descEl = document.createElement('div');
+                descEl.className = 'card__ytAic2-desc';
+                descEl.textContent = descTxt;
+                root.appendChild(descEl);
+            }
         }
     };
 
@@ -3685,12 +4069,7 @@
             return {
                 title: tr('yt_aic2_title', MENU_TITLE),
                 results: [
-                    { id: 'yt_aic2_nav_search', is_search: true, is_tile: true, yt_aic2_mode: 'search', title: tr('yt_aic2_search', 'Поиск'), name: tr('yt_aic2_search', 'Поиск'), params: { module: mods } },
-                    { id: 'yt_aic2_nav_new', is_tile: true, yt_aic2_mode: 'shelf', yt_aic2_slug: 'new', title: tr('yt_aic2_tile_new', 'Новинки'), name: tr('yt_aic2_tile_new', 'Новинки'), params: { module: mods } },
-                    { id: 'yt_aic2_nav_creators', is_tile: true, yt_aic2_mode: 'creators', title: tr('yt_aic2_tile_creators', 'Авторы / Студии'), name: tr('yt_aic2_tile_creators', 'Авторы / Студии'), params: { module: mods } },
-                    { id: 'yt_aic2_nav_festivals', is_tile: true, yt_aic2_mode: 'festivals', title: tr('yt_aic2_tile_festivals', 'Фестивали'), name: tr('yt_aic2_tile_festivals', 'Фестивали'), params: { module: mods } },
-                    { id: 'yt_aic2_nav_genres', is_tile: true, yt_aic2_mode: 'genres_index', title: tr('yt_aic2_tile_genres', 'Жанры'), name: tr('yt_aic2_tile_genres', 'Жанры'), params: { module: mods } },
-                    { id: 'yt_aic2_nav_music', is_tile: true, yt_aic2_mode: 'music_index', title: tr('yt_aic2_tile_music', 'Музыка'), name: tr('yt_aic2_tile_music', 'Музыка'), params: { module: mods } }
+                    { id: 'yt_aic2_nav_search', is_search: true, is_tile: true, yt_aic2_mode: 'search', title: tr('yt_aic2_search', 'Поиск'), name: tr('yt_aic2_search', 'Поиск'), params: { module: mods } }
                 ],
                 params: { items: { mapping: 'line' } }
             };
@@ -3718,7 +4097,7 @@
                             lines[idx] = {
                                 title: tr(def.titleKey, def.fallback),
                                 results: cards.slice(0, CARDS_PER_PAGE),
-                                total_pages: cards.length > CARDS_PER_PAGE ? 2 : 1,
+                                total_pages: 2,
                                 more: { mode: 'shelf', slug: def.id }
                             };
                         }
@@ -3733,7 +4112,7 @@
             onCreate: function () {
                 var self = this;
                 queue = SHELVES.slice();
-                var initial = queue.splice(0, 2);
+                var initial = queue.splice(0, 3);
                 loadBatch(initial, function (lines) {
                     if (destroyed) return;
                     var out = [navRow()];
