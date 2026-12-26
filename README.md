@@ -19,9 +19,9 @@
 | `bilibili.js` | Bilibili (720p MP4) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/bilibili.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/bilibili.js` |
 | `dailymotion.js` | Dailymotion (HLS 1080p) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/dailymotion.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/dailymotion.js` |
 | `huangguo.js` | Huangguo Drama 18+ (AI Shorts) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/huangguo.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/huangguo.js` |
-| `glutv.js` | Glu.tv AI Cinema (`v3.1.1`, защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
+| `glutv.js` | Glu.tv AI Cinema (`v3.2.0`, `BufferPluginShield` + защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/glutv.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/glutv.js` |
 | `aiscenix.js` | Aiscenix AI (фильмы и сериалы) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aiscenix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aiscenix.js` |
-| `aifilmflix.js` | AIFilmFlix (`v2.0.1`, ИИ-кино, защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
+| `aifilmflix.js` | AIFilmFlix (`v2.1.0`, ИИ-кино, `BufferPluginShield` + защита Screensaver/Wake Lock) | `https://raw.githack.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` | `https://cdn.statically.io/gh/Sophiedevops/lampa-ai-video-plugins@main/aifilmflix.js` | `https://raw.githubusercontent.com/Sophiedevops/lampa-ai-video-plugins/main/aifilmflix.js` |
 
 ---
 
@@ -87,7 +87,7 @@
 - Поддержка всех **4 языков Lampa (`ru / uk / be / en`)**, цветные бейджи аудиодорожек (`RU / EN`, `VISUAL`, `EN`).
 - Упрощённые настройки на Android/ТВ (убраны лишние пустые поля `undefined`, режим `direct` по умолчанию; `CORS-прокси` отображается только в Desktop Web).
 - Адаптивное окно просмотра (`58vh` на мобильных и вертикальных экранах, чтобы в меню `⚙` сразу был виден пункт **«Звуковая дорожка»** без прокрутки), честная индикация доступных озвучек (`Озвучки: N (в ⚙ плеера)`) с подсказкой и поддержка опционального внешнего HLS/Gateway-резолвера (`glutv_hls_api` / `glutv_gateway_api`).
-- **Защита от сна и скринсейвера (`v3.1.1`):** во время воспроизведения во встроенном YouTube-оверлее и `WatchPage` автоматически блокируются `Lampa.Screensaver` и гашение экрана смартфона (`Screen Wake Lock API`), с гарантированным восстановлением при закрытии видео.
+- **Защита от сна, скринсейвера и сторонних буферных плагинов (`v3.2.0`):** во время воспроизведения автоматически блокируются `Lampa.Screensaver` и гашение экрана смартфона (`Screen Wake Lock API`), а встроенный модуль `BufferPluginShield` (L1–L4) защищает потоки YouTube / `yt-dlp` от вмешательства сторонних буферных плагинов Lampa (без записи в `localStorage` и с мгновенным восстановлением их работы после выхода).
 
 **Ссылки для подключения (3 CDN-варианта):**
 - **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
@@ -127,7 +127,7 @@
   - 🪶 **Бережный режим (Low-RAM)** — для старых Smart TV / **LG webOS 2013**: H.264/AAC до `720p`, постеры `mqdefault.jpg`, лимит `12` карточек на полку, очистка кэша, DOM и `iframe` при выходе.
   - 🚀 **Полный режим** — без ограничений для современных Android TV и ПК: AV1 / VP9 / H.264 до `4K 2160p`, постеры `hqdefault.jpg`, `15` карточек на полку.
 - **Воспроизведение:** YouTube Innertube `IOS` / `ANDROID` + DASH MPD с автоподбором аудио и VTT-субтитров, Vimeo / Upload, встроенный `WatchPage` `iframe`-фолбэк, изолированная история просмотра `aif_recent_v1`.
-- **Защита от сна и скринсейвера (`v2.0.1`):** во время воспроизведения во встроенном YouTube-оверлее и `WatchPage` автоматически отключается `Lampa.Screensaver` и удерживается экран смартфона активным (`Screen Wake Lock API`), с корректным снятием на паузе/закрытии.
+- **Защита от сна, скринсейвера и сторонних буферных плагинов (`v2.1.0`):** во время воспроизведения автоматически отключается `Lampa.Screensaver`, удерживается экран смартфона активным (`Screen Wake Lock API`) и активируется `BufferPluginShield` (L1–L4), изолирующий все эпизоды и потоки плагина от микро-перемоток сторонних буферных плагинов Lampa без изменения настроек пользователя на диске.
 
 **Ссылки для подключения (3 CDN-варианта):**
 - **Вариант 1 (Githack CDN — лучший для обхода блокировок ТВ):**
